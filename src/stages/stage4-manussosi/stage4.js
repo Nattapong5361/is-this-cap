@@ -402,6 +402,11 @@ export function createStage4Manussosi({
           !signals.isChanting &&
           virtualNowMs < manualSilentNudgeUntilMs;
 
+        const showLoadingNudge =
+          !antiCheatState.completed &&
+          antiCheatState.warningCode === 'NONE' &&
+          signals.detectorStatus === 'loading';
+
         if (antiCheatState.warningCode !== 'NONE' && antiCheatState.warningMessage) {
           warningBannerEl.hidden = false;
           warningBannerEl.dataset.variant = antiCheatState.bannerVariant;
@@ -410,6 +415,10 @@ export function createStage4Manussosi({
           warningBannerEl.hidden = false;
           warningBannerEl.dataset.variant = 'nudge';
           warningBannerEl.textContent = ANTI_CHEAT_MESSAGES.SILENT_WAI;
+        } else if (showLoadingNudge) {
+          warningBannerEl.hidden = false;
+          warningBannerEl.dataset.variant = 'nudge';
+          warningBannerEl.textContent = '⏳ กำลังโหลด AI ตรวจจับท่าพนมมือ... รอสักครู่แล้วค่อยเริ่มสวดได้เลย';
         } else {
           warningBannerEl.hidden = true;
           warningBannerEl.dataset.variant = 'none';
@@ -451,6 +460,9 @@ export function createStage4Manussosi({
         if (destroyed || antiCheatState.completed) return;
         const signals = resolveSignals(virtualNowMs);
         lastSignals = signals;
+        if (signals.detectorStatus === 'loading') {
+          return;
+        }
         if (!signals.isWai || signals.isChanting) {
           manualSilentNudgeUntilMs = -Infinity;
         }

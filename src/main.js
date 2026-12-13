@@ -270,7 +270,14 @@ function prefetchNextStage(currentStageId) {
   if (!nextId || stageLoadPromises.has(nextId)) return;
 
   const trigger = () => {
-    void ensureStageRegistered(nextId).catch(() => {});
+    if (nextId) {
+      void ensureStageRegistered(nextId).catch(() => {});
+    }
+    if (currentStageId === 'stage2-human-alarm' || currentStageId === 'stage3-fake-x-boss') {
+      void import('./stages/stage4-manussosi/wai-detector.js')
+        .then((mod) => mod.prewarmWaiDetector?.())
+        .catch(() => {});
+    }
   };
   if (typeof window.requestIdleCallback === 'function') {
     window.requestIdleCallback(trigger, { timeout: 1500 });

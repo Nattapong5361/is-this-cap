@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {
   createWaiStateTracker,
   evaluateEdgeOnPrayerHand,
-  evaluateWaiLandmarks
+  evaluateWaiLandmarks,
+  isLikelyMobile,
+  selectModelComplexity
 } from '../../src/stages/stage4-manussosi/wai-detector.js';
 
 function makeHand({ wrist, palm, tip }) {
@@ -280,4 +282,11 @@ test('createWaiStateTracker holds across 2-to-1 occlusion, activates 3-frame edg
     assert.equal(tracker.update([], 2200 + i * 50).isWai, true);
   }
   assert.equal(tracker.update([], 2400).isWai, false);
+});
+
+test('selectModelComplexity uses Lite (0) on mobile and Full (1) on desktop', () => {
+  assert.equal(isLikelyMobile({ userAgent: 'Mozilla/5.0 (Linux; Android 14)', maxTouchPoints: 5 }), true);
+  assert.equal(isLikelyMobile({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', maxTouchPoints: 0 }), false);
+  assert.equal(selectModelComplexity({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)', maxTouchPoints: 5 }), 0);
+  assert.equal(selectModelComplexity({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', maxTouchPoints: 0 }), 1);
 });

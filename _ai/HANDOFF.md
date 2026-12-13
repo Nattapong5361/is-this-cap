@@ -4,7 +4,7 @@
 
 _Updated: 2026-12-13 09:28 · Windows · agy_
 
-- **Status:** Deployed & verified live on GitHub Pages (`https://nattapong5361.github.io/is-this-cap/`, commit `b1ef9ca`), plus `br`/`gzip`/`ETag` caching, lazy stage loading, and `cloudflared` (`2026.12.0`) local quick tunnel (`105/105` unit tests, `11/11` Playwright E2E tests).
+- **Status:** Deployed & verified live on GitHub Pages (`https://nattapong5361.github.io/is-this-cap/`), with `br`/`gzip`/`ETag` caching, lazy stage loading, `cloudflared` (`2026.12.0`), and fast Stage 4 remote/mobile hand detection (mobile `Lite` model `2.0 MB`, Stage 2–3 prewarm, 15s init timeout, loading-state anti-cheat pause; **106/106** unit tests, **11/11** Playwright E2E tests).
 - **Done:**
   - Committed v1 5-stage baseline (`96a9074`) and v2.1 4-stage + optimization/Pages release (`b993725`, `b1ef9ca`) on `main`, pushed to `https://github.com/Nattapong5361/is-this-cap`, and enabled GitHub Pages (`https://nattapong5361.github.io/is-this-cap/`).
   - Vendored `katex`, `qrcode`, and `@mediapipe/hands` via `scripts/setup_vendor.mjs`, and added `.woff2`/`.woff`/`.ttf` MIME types to `tests/e2e/test-server.mjs`.
@@ -25,6 +25,7 @@ _Updated: 2026-12-13 09:28 · Windows · agy_
   - `qrcode` mutates options in-place (`options.color = ...`); always pass `{ ...QR_OPTIONS }` (never frozen objects) to `QRCode.toCanvas`.
 
 ## Session log
+- 2026-12-13 · Windows · agy · Optimized Stage 4 remote/mobile MediaPipe (`Lite` on mobile, Stage 2–3 prewarm, 15s init timeout, pause anti-cheat while loading; `106/106` unit, `11/11` E2E) · chat f8ff3b66
 - 2026-12-13 · Windows · agy · Added mobile LAN/HTTPS, `cloudflared` tunnel, `br`/`gzip`/`ETag` caching, lazy stage loading, and GitHub Pages deploy (`105/105` unit, `11/11` E2E) · chat f8ff3b66
 - 2026-12-13 · Windows · agy · Upgraded to v2.1 4-stage architecture, KaTeX + QRCode vendoring, Voice Roast + `#mute-toggle-btn`, 5-tap/Ctrl+Shift+D Admin + Audience QR, mobile `375×812` UX, and full unit/E2E suite (104/104 unit, 11/11 E2E) · chat 17240795
 - 2026-12-13 · Windows · agy · Completed 5-stage app, minimal UI + `Ctrl+Shift+D` overlay, Roblox Skip modal, full unit/E2E suite, and Gate 1 verification (37/37 unit, 7/7 E2E) · chat e4ce476c

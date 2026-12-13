@@ -6,8 +6,47 @@ const DEFAULT_THRESHOLDS = Object.freeze({
 
 const FULL_HAND_INDICES = [0, 4, 5, 8, 9, 12, 16, 17];
 const SEND_TIMEOUT_MS = 3500;
+const INIT_TIMEOUT_MS = 15000;
 const CAPTURE_INTERVAL_MS = 50;
-const MAX_CAPTURE_WIDTH = 640;
+
+export function isLikelyMobile(nav = typeof navigator !== 'undefined' ? navigator : null) {
+  if (!nav) return false;
+  const ua = String(nav.userAgent || '');
+  return Number(nav.maxTouchPoints || 0) > 1 || /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+}
+
+export function selectModelComplexity(nav = typeof navigator !== 'undefined' ? navigator : null) {
+  return isLikelyMobile(nav) ? 0 : 1;
+}
+
+let prewarmPromise = null;
+
+export function prewarmWaiDetector({ vendorBase = './vendor/mediapipe/hands/' } = {}) {
+  if (prewarmPromise || typeof window === 'undefined' || typeof fetch !== 'function') {
+    return prewarmPromise ?? Promise.resolve();
+  }
+  if (typeof navigator !== 'undefined' && navigator.connection?.saveData) {
+    return Promise.resolve();
+  }
+
+  const complexity = selectModelComplexity();
+  const modelFile = complexity === 0 ? 'hand_landmark_lite.tflite' : 'hand_landmark_full.tflite';
+  const assets = [
+    'hands.binarypb',
+    'hands_solution_packed_assets_loader.js',
+    'hands_solution_simd_wasm_bin.js',
+    'hands_solution_simd_wasm_bin.wasm',
+    'hands_solution_packed_assets.data',
+    modelFile
+  ];
+
+  prewarmPromise = Promise.all([
+    loadHandsScript(vendorBase).catch(() => {}),
+    ...assets.map((name) => fetch(`${vendorBase}${name}`, { cache: 'force-cache' }).catch(() => {}))
+  ]).then(() => {});
+
+  return prewarmPromise;
+}
 
 function hasValidPoint(landmark) {
   return (
@@ -342,11 +381,15 @@ export function createWaiDetector({ videoEl, vendorBase = './vendor/mediapipe/ha
     timerId = setTimeout(tick, CAPTURE_INTERVAL_MS);
   }
 
+  const complexity = selectModelComplexity();
+  const maxCaptureDim = complexity === 0 ? 384 : 640;
+
   function captureFrameSource() {
     if (!captureCanvas || !captureCtx || !videoEl.videoWidth || !videoEl.videoHeight) {
       return videoEl;
     }
-    const scale = Math.min(1, MAX_CAPTURE_WIDTH / videoEl.videoWidth);
+    const longestSide = Math.max(videoEl.videoWidth, videoEl.videoHeight);
+    const scale = Math.min(1, maxCaptureDim / longestSide);
     const width = Math.max(1, Math.round(videoEl.videoWidth * scale));
     const height = Math.max(1, Math.round(videoEl.videoHeight * scale));
     if (captureCanvas.width !== width || captureCanvas.height !== height) {
@@ -415,13 +458,26 @@ export function createWaiDetector({ videoEl, vendorBase = './vendor/mediapipe/ha
         });
         hands.setOptions({
           maxNumHands: 2,
-          modelComplexity: 1,
+          modelComplexity: complexity,
           minDetectionConfidence: 0.35,
           minTrackingConfidence: 0.35
         });
         hands.onResults(handleResults);
         if (typeof hands.initialize === 'function') {
-          await hands.initialize();
+          let initTimerId = null;
+          try {
+            await Promise.race([
+              hands.initialize(),
+              new Promise((_, reject) => {
+                initTimerId = setTimeout(
+                  () => reject(new Error('MediaPipe Hands initialization timed out')),
+                  INIT_TIMEOUT_MS
+                );
+              })
+            ]);
+          } finally {
+            if (initTimerId !== null) clearTimeout(initTimerId);
+          }
         }
         if (!running) return;
         sample = { ...sample, ready: true, status: 'ready', error: null };
