@@ -20,6 +20,8 @@ export const ANTI_CHEAT_MESSAGES = Object.freeze({
     'CAP! 🧢 เจริญพรนะโยม... แต่มือโยมสั่นเป็นเจ้าเข้าเลย ตั้งสติหน่อยโยม ไอ้ควายเอ๊ย!',
   NO_WAI_TIMEOUT:
     'CAP! 🧢 โยมเอ๊ย... บุญมีแต่กรรมบัง พนมมือแค่นี้ยังทำไม่ได้ ชาติหน้าค่อยมาเกิดเป็นมนุษย์นะโยม',
+  MANUAL_GIVE_UP:
+    'CAP! 🧢 ยอมแพ้ไม่ได้นะโยม! พญานาคหรือเปล่าเนี่ย พนมมือแล้วสวดเดี๋ยวนี้!',
   SILENT_WAI: 'พนมมือสวยแล้ว... แต่สวดในใจระบบไม่ได้ยินครับ กรุณาออกเสียง!'
 });
 
@@ -40,18 +42,21 @@ export function createInitialState() {
     lastVoiceWithoutWaiAudioAtMs: -Infinity,
     lastNoWaiAudioAtMs: -Infinity,
     lastTooQuietAudioAtMs: -Infinity,
-    manualVerifyCapUntilMs: -Infinity
+    manualVerifyCapUntilMs: -Infinity,
+    manualCapCode: null
   };
 }
 
-export function triggerManualVerifyNoWai(state, nowMs = 0) {
+export function triggerManualCap(state, nowMs = 0, warningCode = 'MANUAL_VERIFY_NO_WAI') {
   if (!state || state.completed) {
     return state;
   }
 
+  const code = ANTI_CHEAT_MESSAGES[warningCode] ? warningCode : 'MANUAL_VERIFY_NO_WAI';
   const next = {
     ...state,
-    manualVerifyCapUntilMs: nowMs + MANUAL_VERIFY_CAP_DURATION_MS
+    manualVerifyCapUntilMs: nowMs + MANUAL_VERIFY_CAP_DURATION_MS,
+    manualCapCode: code
   };
 
   if (state.handsDroppedTriggered || state.warningCode === 'VOICE_WITHOUT_WAI') {
@@ -60,10 +65,14 @@ export function triggerManualVerifyNoWai(state, nowMs = 0) {
 
   return {
     ...next,
-    warningCode: 'MANUAL_VERIFY_NO_WAI',
-    warningMessage: ANTI_CHEAT_MESSAGES.MANUAL_VERIFY_NO_WAI,
+    warningCode: code,
+    warningMessage: ANTI_CHEAT_MESSAGES[code],
     bannerVariant: 'cap'
   };
+}
+
+export function triggerManualVerifyNoWai(state, nowMs = 0) {
+  return triggerManualCap(state, nowMs, 'MANUAL_VERIFY_NO_WAI');
 }
 
 export function stepAntiCheat(state, { dtMs, isWai, isChanting, nowMs = 0 }, chantParts = CHANT_PARTS) {
@@ -80,6 +89,7 @@ export function stepAntiCheat(state, { dtMs, isWai, isChanting, nowMs = 0 }, cha
   if (isWai) {
     next.noWaiMs = 0;
     next.manualVerifyCapUntilMs = -Infinity;
+    next.manualCapCode = null;
 
     if (isChanting) {
       next.silentWaiMs = 0;
@@ -175,13 +185,17 @@ export function stepAntiCheat(state, { dtMs, isWai, isChanting, nowMs = 0 }, cha
   }
 
   if (nowMs < state.manualVerifyCapUntilMs) {
-    next.warningCode = 'MANUAL_VERIFY_NO_WAI';
-    next.warningMessage = ANTI_CHEAT_MESSAGES.MANUAL_VERIFY_NO_WAI;
+    const manualCode = state.manualCapCode && ANTI_CHEAT_MESSAGES[state.manualCapCode]
+      ? state.manualCapCode
+      : 'MANUAL_VERIFY_NO_WAI';
+    next.warningCode = manualCode;
+    next.warningMessage = ANTI_CHEAT_MESSAGES[manualCode];
     next.bannerVariant = 'cap';
     return { state: next, events };
   }
 
   next.manualVerifyCapUntilMs = -Infinity;
+  next.manualCapCode = null;
 
   if (next.noWaiMs > NO_WAI_TIMEOUT_MS) {
     next.warningCode = 'NO_WAI_TIMEOUT';
@@ -220,7 +234,8 @@ export function skipCurrentPart(state, chantParts = CHANT_PARTS) {
     noWaiMs: 0,
     handsDroppedTriggered: false,
     wasDualActive: false,
-    manualVerifyCapUntilMs: -Infinity
+    manualVerifyCapUntilMs: -Infinity,
+    manualCapCode: null
   };
 
   if (next.partIndex >= chantParts.length) {

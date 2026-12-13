@@ -130,6 +130,14 @@ export function evaluateStage2Decoy() {
   };
 }
 
+export function evaluateStage2GiveUp() {
+  return {
+    passed: false,
+    cap: true,
+    message: 'CAP! 🧢 แค่ตั้งนาฬิกาปลุกยังจะยอมแพ้?! ชีวิตจริงตื่นสายจนโดนอาจารย์ตัด F แน่ๆ!'
+  };
+}
+
 export function shouldShowStage2Hint(state) {
   return Boolean(state && state.consecutiveCaps > 5);
 }

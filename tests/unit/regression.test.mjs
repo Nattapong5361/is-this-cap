@@ -306,8 +306,8 @@ describe('structural & v2.1 hygiene regressions', () => {
   test('4-stage architecture: STAGE_ORDER, stage directories, no obsolete stage1-homophone/stage5-manussosi, minimal index.html', () => {
     assert.equal(STAGE_ORDER.length, 4);
     assert.deepEqual(STAGE_ORDER, [
-      'stage1-reverse-iq',
       'stage2-human-alarm',
+      'stage1-reverse-iq',
       'stage3-fake-x-boss',
       'stage4-manussosi'
     ]);

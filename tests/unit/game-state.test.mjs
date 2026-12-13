@@ -8,8 +8,8 @@ import {
 
 test('STAGE_ORDER lists all 4 stages in canonical v2.1 order', () => {
   assert.deepEqual(STAGE_ORDER, [
-    'stage1-reverse-iq',
     'stage2-human-alarm',
+    'stage1-reverse-iq',
     'stage3-fake-x-boss',
     'stage4-manussosi'
   ]);

@@ -273,7 +273,7 @@ function prefetchNextStage(currentStageId) {
     if (nextId) {
       void ensureStageRegistered(nextId).catch(() => {});
     }
-    if (currentStageId === 'stage2-human-alarm' || currentStageId === 'stage3-fake-x-boss') {
+    if (currentStageId === 'stage1-reverse-iq' || currentStageId === 'stage3-fake-x-boss') {
       void import('./stages/stage4-manussosi/wai-detector.js')
         .then((mod) => mod.prewarmWaiDetector?.())
         .catch(() => {});
@@ -440,7 +440,7 @@ async function startFromEntry() {
   if (token !== navGeneration) return;
 
   gameState.startRun();
-  await mountNonStage4('stage1-reverse-iq', token);
+  await mountNonStage4(STAGE_ORDER[0], token);
 }
 
 async function advanceFromTransition() {

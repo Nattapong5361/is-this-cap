@@ -13,6 +13,7 @@ import {
   triggerFakeCta,
   closeAdById,
   clearAllAds,
+  triggerGiveUpCap,
   shouldShowStage3Hint
 } from '../../src/stages/stage3-fake-x-boss/logic.js';
 
@@ -151,5 +152,16 @@ describe('shouldShowStage3Hint', () => {
     assert.equal(shouldShowStage3Hint({ ...createStage3State(), consecutiveCaps: 0 }), false);
     assert.equal(shouldShowStage3Hint({ ...createStage3State(), consecutiveCaps: 5 }), false);
     assert.equal(shouldShowStage3Hint({ ...createStage3State(), consecutiveCaps: 6 }), true);
+  });
+});
+
+describe('triggerGiveUpCap', () => {
+  test('increments consecutiveCaps and returns CAP! roast without touching scamCount', () => {
+    const s0 = { ...createStage3State(), scamCount: 2, consecutiveCaps: 4 };
+    const res = triggerGiveUpCap(s0);
+    assert.equal(res.cap, true);
+    assert.ok(res.message.startsWith('CAP!'));
+    assert.equal(res.state.consecutiveCaps, 5);
+    assert.equal(res.state.scamCount, 2);
   });
 });

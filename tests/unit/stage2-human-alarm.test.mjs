@@ -8,6 +8,7 @@ import {
   toggleAlarm,
   evaluateStage2Verify,
   evaluateStage2Decoy,
+  evaluateStage2GiveUp,
   shouldShowStage2Hint
 } from '../../src/stages/stage2-human-alarm/logic.js';
 
@@ -112,6 +113,15 @@ describe('evaluateStage2Verify', () => {
 describe('evaluateStage2Decoy', () => {
   test('always caps with distinct CAP! roast', () => {
     const r = evaluateStage2Decoy();
+    assert.equal(r.passed, false);
+    assert.equal(r.cap, true);
+    assert.ok(r.message.startsWith('CAP!'));
+  });
+});
+
+describe('evaluateStage2GiveUp', () => {
+  test('always triggers CAP! roast trap when user tries to give up on alarm stage', () => {
+    const r = evaluateStage2GiveUp();
     assert.equal(r.passed, false);
     assert.equal(r.cap, true);
     assert.ok(r.message.startsWith('CAP!'));

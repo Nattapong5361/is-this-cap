@@ -240,3 +240,21 @@ export function clearAllAds(state) {
 export function shouldShowStage3Hint(state) {
   return Boolean(state && state.consecutiveCaps > 5);
 }
+
+export function triggerGiveUpCap(state) {
+  if (!state || state.completed) {
+    return { state, cap: false, message: '' };
+  }
+  const message =
+    'CAP! 🧢 เว็บเถื่อนยังไม่รอด จะกดยอมแพ้ง่ายๆ แบบนี้เหรอ? ลากโฆษณาออกไปก่อน!';
+  return {
+    state: {
+      ...state,
+      consecutiveCaps: (state.consecutiveCaps ?? 0) + 1,
+      lastMessage: message,
+      isError: true
+    },
+    cap: true,
+    message
+  };
+}

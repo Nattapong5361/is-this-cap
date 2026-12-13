@@ -6,6 +6,7 @@ import {
   createInitialState,
   skipCurrentPart,
   stepAntiCheat,
+  triggerManualCap,
   triggerManualVerifyNoWai
 } from './anti-cheat.js';
 import { createWaiDetector } from './wai-detector.js';
@@ -236,6 +237,7 @@ export function createStage4Manussosi({
           </div>
 
           <footer class="stage-footer-bar">
+            <button type="button" class="stage1-giveup-link" data-action="give-up">ยอมแพ้ / ทำไม่ได้</button>
             <button type="button" class="btn btn-ghost" data-action="open-skip-modal">ข้ามด่านนี้ (Skip ⏭️)</button>
             <button type="button" class="btn btn-primary" data-action="verify-wai">ยืนยันการพนมมือ (VERIFY)</button>
           </footer>
@@ -245,6 +247,7 @@ export function createStage4Manussosi({
       const videoEl = container.querySelector('.stage-video');
       const handCanvasEl = container.querySelector('[data-el="hand-canvas"]');
       const replayBtn = container.querySelector('[data-action="replay-audio"]');
+      const giveUpBtn = container.querySelector('[data-action="give-up"]');
       const skipBtn = container.querySelector('[data-action="open-skip-modal"]');
       const verifyWaiBtn = container.querySelector('[data-action="verify-wai"]');
       const waiBadgeEl = container.querySelector('[data-el="wai-badge"]');
@@ -555,6 +558,18 @@ export function createStage4Manussosi({
         openSkipModal?.();
       }
 
+      function onGiveUpClick(e) {
+        e.currentTarget?.blur?.();
+        if (destroyed || antiCheatState.completed) return;
+        onClearRoast?.();
+        manualSilentNudgeUntilMs = -Infinity;
+        antiCheatState = triggerManualCap(antiCheatState, virtualNowMs, 'MANUAL_GIVE_UP');
+        prevWarningCode = antiCheatState.warningCode;
+        onCap?.('give-up-monk');
+        audio?.speakRoast?.(ANTI_CHEAT_MESSAGES.MANUAL_GIVE_UP, { mode: 'monk' });
+        render(lastSignals);
+      }
+
       function onVerifyWaiClick(e) {
         e.currentTarget?.blur?.();
         if (destroyed || antiCheatState.completed) return;
@@ -654,6 +669,7 @@ export function createStage4Manussosi({
       }
 
       replayBtn.addEventListener('click', onReplayClick);
+      giveUpBtn.addEventListener('click', onGiveUpClick);
       skipBtn.addEventListener('click', onSkipClick);
       verifyWaiBtn.addEventListener('click', onVerifyWaiClick);
       window.addEventListener('keydown', onKeyDown);
@@ -687,6 +703,7 @@ export function createStage4Manussosi({
           }
           setHoldState(false);
           replayBtn.removeEventListener('click', onReplayClick);
+          giveUpBtn.removeEventListener('click', onGiveUpClick);
           skipBtn.removeEventListener('click', onSkipClick);
           verifyWaiBtn.removeEventListener('click', onVerifyWaiClick);
           window.removeEventListener('keydown', onKeyDown);

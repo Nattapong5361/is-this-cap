@@ -14,6 +14,7 @@ import {
   createInitialState,
   skipCurrentPart,
   stepAntiCheat,
+  triggerManualCap,
   triggerManualVerifyNoWai
 } from '../../src/stages/stage4-manussosi/anti-cheat.js';
 
@@ -398,4 +399,21 @@ test('skipCurrentPart clears warnings, noWaiMs, and manualVerifyCapUntilMs and c
   assert.equal(skip3.state.completed, true);
   assert.deepEqual(skip3.events, ['STAGE_COMPLETED']);
   assert.deepEqual(skipCurrentPart(skip3.state, CHANT_PARTS).events, []);
+});
+
+test('triggerManualCap with MANUAL_GIVE_UP shows monk give-up roast without marking completed', () => {
+  const initial = createInitialState();
+  const flagged = triggerManualCap(initial, 1000, 'MANUAL_GIVE_UP');
+  assert.equal(flagged.manualCapCode, 'MANUAL_GIVE_UP');
+  assert.equal(flagged.manualVerifyCapUntilMs, 1000 + MANUAL_VERIFY_CAP_DURATION_MS);
+
+  const stepped = stepAntiCheat(
+    flagged,
+    { dtMs: STEP, isWai: false, isChanting: false, nowMs: 1100 },
+    CHANT_PARTS
+  );
+  assert.equal(stepped.state.warningCode, 'MANUAL_GIVE_UP');
+  assert.equal(stepped.state.warningMessage, ANTI_CHEAT_MESSAGES.MANUAL_GIVE_UP);
+  assert.equal(stepped.state.bannerVariant, 'cap');
+  assert.equal(stepped.state.completed, false);
 });

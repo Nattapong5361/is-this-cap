@@ -120,7 +120,7 @@ export function createStage1ReverseIq() {
   return {
     id: 'stage1-reverse-iq',
     title: 'Human Intelligence Verification',
-    stageNumber: 1,
+    stageNumber: 2,
 
     mount(container, ctx = {}) {
       let destroyed = false;
@@ -130,10 +130,10 @@ export function createStage1ReverseIq() {
       let prevRafNowMs = performance.now();
 
       container.innerHTML = `
-        <section class="stage-card stage-card--reverse-iq" aria-label="ด่านที่ 1 Human Intelligence Verification">
+        <section class="stage-card stage-card--reverse-iq" aria-label="ด่านที่ 2 Human Intelligence Verification">
           <header class="stage-header">
             <div class="stage-title-group">
-              <span class="stage-pill">ด่านที่ 1 / 4</span>
+              <span class="stage-pill">ด่านที่ 2 / 4</span>
               <h1 class="stage-title">Human Intelligence Verification</h1>
               <p class="stage-subtitle">กรุณาแก้โจทย์คณิตศาสตร์ระดับพื้นฐานด้านล่างภายใน 10 วินาที เพื่อยืนยันว่าคุณมีสมอง (ห้ามใช้เครื่องคิดเลข)</p>
             </div>

@@ -7,7 +7,8 @@ import {
   shouldShowStage3Hint,
   stepStage3Timer,
   triggerFakeCta,
-  triggerFakeX
+  triggerFakeX,
+  triggerGiveUpCap
 } from './logic.js';
 
 const STAGE3_WIN_MESSAGE =
@@ -62,6 +63,7 @@ export function createStage3FakeXBoss() {
           </div>
 
           <footer class="stage-footer-bar">
+            <button type="button" class="stage1-giveup-link" data-action="give-up">ยอมแพ้ / ทำไม่ได้</button>
             <button type="button" class="btn btn-ghost" data-action="open-skip-modal">ข้ามด่านนี้ (Skip ⏭️)</button>
           </footer>
         </section>
@@ -72,6 +74,7 @@ export function createStage3FakeXBoss() {
       const escalationHintEl = container.querySelector('[data-el="escalation-hint"]');
       const arenaEl = container.querySelector('[data-el="boss-arena"]');
       const verifyBtn = container.querySelector('[data-action="boss-verify"]');
+      const giveUpBtn = container.querySelector('[data-action="give-up"]');
       const skipBtn = container.querySelector('[data-action="open-skip-modal"]');
 
       function getArenaScale() {
@@ -384,6 +387,19 @@ export function createStage3FakeXBoss() {
         ctx.openSkipModal?.();
       }
 
+      function onGiveUpClick(e) {
+        e.currentTarget?.blur?.();
+        if (destroyed || state.completed) return;
+        ctx.onClearRoast?.();
+        const res = triggerGiveUpCap(state);
+        state = res.state;
+        if (res.cap) {
+          ctx.onCap?.('give-up-boss');
+          ctx.audio?.speakRoast?.(res.message, { mode: 'normal' });
+        }
+        render();
+      }
+
       function clearAdsAction() {
         if (destroyed || state.completed) return;
         state = clearAllAds(state);
@@ -435,6 +451,7 @@ export function createStage3FakeXBoss() {
         stopLoop();
         arenaEl.removeEventListener('pointerdown', onArenaPointerDown);
         arenaEl.removeEventListener('click', onArenaClick);
+        giveUpBtn.removeEventListener('click', onGiveUpClick);
         skipBtn.removeEventListener('click', onSkipClick);
         window.removeEventListener('pointermove', onWindowPointerMove);
         window.removeEventListener('pointerup', onWindowPointerUp);
@@ -443,6 +460,7 @@ export function createStage3FakeXBoss() {
 
       arenaEl.addEventListener('pointerdown', onArenaPointerDown);
       arenaEl.addEventListener('click', onArenaClick);
+      giveUpBtn.addEventListener('click', onGiveUpClick);
       skipBtn.addEventListener('click', onSkipClick);
       window.addEventListener('pointermove', onWindowPointerMove);
       window.addEventListener('pointerup', onWindowPointerUp);

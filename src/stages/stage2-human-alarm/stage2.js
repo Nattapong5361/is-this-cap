@@ -3,6 +3,7 @@ import {
   STAGE2_HINT_MESSAGE,
   createStage2State,
   evaluateStage2Decoy,
+  evaluateStage2GiveUp,
   evaluateStage2Verify,
   shouldShowStage2Hint,
   toggleAlarm
@@ -20,17 +21,17 @@ export function createStage2HumanAlarm() {
   return {
     id: 'stage2-human-alarm',
     title: 'The Human Alarm — นาฬิกาปลุก 8 โมง',
-    stageNumber: 2,
+    stageNumber: 1,
 
     mount(container, ctx = {}) {
       let destroyed = false;
       let state = createStage2State();
 
       container.innerHTML = `
-        <section class="stage-card stage-card--alarm" aria-label="ด่านที่ 2 The Human Alarm">
+        <section class="stage-card stage-card--alarm" aria-label="ด่านที่ 1 The Human Alarm">
           <header class="stage-header">
             <div class="stage-title-group">
-              <span class="stage-pill">ด่านที่ 2 / 4</span>
+              <span class="stage-pill">ด่านที่ 1 / 4</span>
               <h1 class="stage-title">The Human Alarm — ภารกิจตื่นไปเรียน 08:00 น.</h1>
               <p class="stage-subtitle">ตั้งนาฬิกาปลุกให้เหมือนชีวิตจริงที่สุด เพื่อยืนยันว่าคุณเป็นนักศึกษา/มนุษย์แท้</p>
             </div>
@@ -74,6 +75,7 @@ export function createStage2HumanAlarm() {
           <p class="stage-last-resort-hint" data-el="escalation-hint" hidden></p>
 
           <footer class="stage-footer-bar">
+            <button type="button" class="stage1-giveup-link" data-action="give-up">ยอมแพ้ / ทำไม่ได้</button>
             <button type="button" class="btn btn-ghost" data-action="open-skip-modal">ข้ามด่านนี้ (Skip ⏭️)</button>
             <button type="button" class="btn btn-primary" data-action="verify">ยืนยันความตั้งใจตื่น (VERIFY)</button>
           </footer>
@@ -85,6 +87,7 @@ export function createStage2HumanAlarm() {
       const decoyBtn = container.querySelector('[data-action="decoy-first-alarm"]');
       const bannerEl = container.querySelector('[data-el="stage-banner"]');
       const escalationHintEl = container.querySelector('[data-el="escalation-hint"]');
+      const giveUpBtn = container.querySelector('[data-action="give-up"]');
       const skipBtn = container.querySelector('[data-action="open-skip-modal"]');
       const verifyBtn = container.querySelector('[data-action="verify"]');
 
@@ -168,6 +171,22 @@ export function createStage2HumanAlarm() {
         ctx.openSkipModal?.();
       }
 
+      function onGiveUpClick(e) {
+        e.currentTarget?.blur?.();
+        if (destroyed || state.completed) return;
+        ctx.onClearRoast?.();
+        const res = evaluateStage2GiveUp();
+        state = {
+          ...state,
+          consecutiveCaps: (state.consecutiveCaps ?? 0) + 1,
+          feedback: res.message,
+          isError: true
+        };
+        ctx.onCap?.('give-up-alarm');
+        ctx.audio?.speakRoast?.(res.message, { mode: 'normal' });
+        render();
+      }
+
       function onVerifyClick(e) {
         e.currentTarget?.blur?.();
         if (destroyed || state.completed) return;
@@ -199,12 +218,14 @@ export function createStage2HumanAlarm() {
         destroyed = true;
         alarmListEl.removeEventListener('click', onAlarmListClick);
         decoyBtn.removeEventListener('click', onDecoyClick);
+        giveUpBtn.removeEventListener('click', onGiveUpClick);
         skipBtn.removeEventListener('click', onSkipClick);
         verifyBtn.removeEventListener('click', onVerifyClick);
       }
 
       alarmListEl.addEventListener('click', onAlarmListClick);
       decoyBtn.addEventListener('click', onDecoyClick);
+      giveUpBtn.addEventListener('click', onGiveUpClick);
       skipBtn.addEventListener('click', onSkipClick);
       verifyBtn.addEventListener('click', onVerifyClick);
 

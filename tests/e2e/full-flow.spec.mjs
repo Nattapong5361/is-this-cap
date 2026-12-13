@@ -11,6 +11,7 @@ import {
   STAGE2_HINT_MESSAGE,
   createStage2State,
   evaluateStage2Decoy,
+  evaluateStage2GiveUp,
   evaluateStage2Verify,
   toggleAlarm
 } from '../../src/stages/stage2-human-alarm/logic.js';
@@ -18,9 +19,10 @@ import {
   STAGE3_HINT_MESSAGE,
   createStage3State,
   triggerFakeCta,
-  triggerFakeX
+  triggerFakeX,
+  triggerGiveUpCap
 } from '../../src/stages/stage3-fake-x-boss/logic.js';
-import { STAGE4_PASS_MESSAGE } from '../../src/stages/stage4-manussosi/anti-cheat.js';
+import { ANTI_CHEAT_MESSAGES, STAGE4_PASS_MESSAGE } from '../../src/stages/stage4-manussosi/anti-cheat.js';
 
 const DESKTOP = { width: 1280, height: 720 };
 const MOBILE = { width: 375, height: 812 };
@@ -371,17 +373,91 @@ test('desktop: full 4-stage progression Entry -> Stage 1-4 -> Victory -> Play Ag
   await assertMinimalUiNoClutter(page);
   expect((await readMediaSpy(page)).calls).toBe(0);
   await page.locator('#entry-verify-btn').click();
-  await expect.poll(async () => (await getState(page)).stageId).toBe('stage1-reverse-iq');
+  await expect.poll(async () => (await getState(page)).stageId).toBe('stage2-human-alarm');
   expect((await readMediaSpy(page)).calls).toBe(0);
 
-  // Stage 1 — Reverse IQ
+  // Stage 1 — The Human Alarm
   {
+    const mount = page.locator('#stage-mount');
+    const banner = mount.locator('[data-el="stage-banner"]');
+    const hint = mount.locator('[data-el="escalation-hint"]');
+
+    await expect(mount).toContainText('ด่านที่ 1 / 4');
+    await assertMinimalUiNoClutter(page);
+    expect(await page.locator('.alarm-list').evaluate((el) => getComputedStyle(el).overflowY)).toBe('auto');
+
+    // Roblox Skip Modal Attempt 1
+    let caps = (await getState(page)).totalCaps;
+    const modal = await openSkipModal(page);
+    let since = await audioLogLength(page);
+    await modal.locator('[data-action="roblox-buy"]').click();
+    await expect(page.locator('#roblox-roast-banner')).toBeVisible();
+    await expectCapsToBe(page, ++caps);
+    expect((await getState(page)).skipAttempts).toBe(1);
+    await waitForRoast(page, 'normal', since);
+
+    // Give-up button trap: CAP! roast, increments totalCaps, stays on Human Alarm
+    since = await audioLogLength(page);
+    const alarmGiveUpMsg = evaluateStage2GiveUp().message;
+    await mount.locator('[data-action="give-up"]').click();
+    await expect(banner).toContainText(alarmGiveUpMsg);
+    await expectCapsToBe(page, ++caps);
+    await waitForRoast(page, 'normal', since, { text: alarmGiveUpMsg });
+    expect((await getState(page)).stageId).toBe('stage2-human-alarm');
+
+    // 0 alarms CAP
+    let s2 = createStage2State();
+    await mount.locator('[data-action="verify"]').click();
+    await expect(banner).toContainText(evaluateStage2Verify(s2).message);
+    await expectCapsToBe(page, ++caps);
+
+    // 1 alarm CAP
+    await mount.locator(`[data-alarm-id="${ALARM_ITEMS[0].id}"]`).click();
+    s2 = toggleAlarm(s2, ALARM_ITEMS[0].id);
+    await mount.locator('[data-action="verify"]').click();
+    await expect(banner).toContainText(evaluateStage2Verify(s2).message);
+    await expectCapsToBe(page, ++caps);
+
+    // 3 alarms CAP
+    await mount.locator(`[data-alarm-id="${ALARM_ITEMS[1].id}"]`).click();
+    await mount.locator(`[data-alarm-id="${ALARM_ITEMS[2].id}"]`).click();
+    s2 = toggleAlarm(toggleAlarm(s2, ALARM_ITEMS[1].id), ALARM_ITEMS[2].id);
+    await mount.locator('[data-action="verify"]').click();
+    await expect(banner).toContainText(evaluateStage2Verify(s2).message);
+    await expectCapsToBe(page, ++caps);
+
+    // Decoy x3 -> > 5 consecutive CAPs -> hint visible
+    const decoyMsg = evaluateStage2Decoy().message;
+    for (let i = 0; i < 3; i += 1) {
+      since = await audioLogLength(page);
+      await mount.locator('[data-action="decoy-first-alarm"]').click();
+      await expect(banner).toContainText(decoyMsg);
+      await expectCapsToBe(page, ++caps);
+      await waitForRoast(page, 'normal', since, { text: decoyMsg });
+    }
+    await expect(hint).toBeVisible();
+    await expect(hint).toHaveText(STAGE2_HINT_MESSAGE);
+
+    // Enable 3 more alarms (6 / 6) -> Pass
+    for (const item of ALARM_ITEMS.slice(3, 6)) {
+      await mount.locator(`[data-alarm-id="${item.id}"]`).click();
+    }
+    await expect(mount.locator('[data-el="alarm-counter"]')).toContainText('6 / 6');
+    await mount.locator('[data-action="verify"]').click();
+    await expectTransition(page, 1);
+    await nextStage(page);
+  }
+
+  // Stage 2 — Reverse IQ (only stage where Give-up passes!)
+  {
+    await expect.poll(async () => (await getState(page)).stageId).toBe('stage1-reverse-iq');
+    expect((await readMediaSpy(page)).calls).toBe(0);
     const mount = page.locator('#stage-mount');
     const feedback = mount.locator('[data-el="feedback-banner"]');
     const hint = mount.locator('[data-el="escalation-hint"]');
 
     await expect(mount.locator('.stage-card--reverse-iq')).toBeVisible();
-    await expect(mount).toContainText('ด่านที่ 1 / 4');
+    await expect(mount).toContainText('ด่านที่ 2 / 4');
     await assertMinimalUiNoClutter(page);
     expect(await page.locator('.math-problem-box .katex').count()).toBeGreaterThan(0);
     await expect(page.locator('.math-problem-box .katex-display').first()).toBeVisible();
@@ -405,7 +481,7 @@ test('desktop: full 4-stage progression Entry -> Stage 1-4 -> Victory -> Play Ag
     await waitForRoast(page, 'normal', since);
     await expect(hint).toBeHidden();
 
-    // KeyP manual pause + Roblox Skip Modal Attempt 1
+    // KeyP manual pause + Roblox Skip Modal Attempt 2
     await blurActive(page);
     await page.keyboard.press('KeyP');
     await expect(mount.locator('[data-el="paused-badge"]')).toBeVisible();
@@ -421,7 +497,7 @@ test('desktop: full 4-stage progression Entry -> Stage 1-4 -> Victory -> Play Ag
     await expect(modal).toBeHidden();
     await expect(page.locator('#roblox-roast-banner')).toBeVisible();
     await expectCapsToBe(page, ++caps);
-    expect((await getState(page)).skipAttempts).toBe(1);
+    expect((await getState(page)).skipAttempts).toBe(2);
     expect((await getState(page)).stageState?.manualPaused).toBe(true);
     await waitForRoast(page, 'normal', since);
 
@@ -446,72 +522,8 @@ test('desktop: full 4-stage progression Entry -> Stage 1-4 -> Victory -> Play Ag
     await expect(hint).toHaveText(STAGE1_ESCALATION_HINT);
     await expect(mount.locator('[data-action="give-up"]')).toHaveAttribute('data-hint-active', 'true');
 
-    await submitStage1(page, GIVE_UP_ANSWER);
-    await expectTransition(page, 1);
-    await nextStage(page);
-  }
-
-  // Stage 2 — The Human Alarm
-  {
-    await expect.poll(async () => (await getState(page)).stageId).toBe('stage2-human-alarm');
-    expect((await readMediaSpy(page)).calls).toBe(0);
-    const mount = page.locator('#stage-mount');
-    const banner = mount.locator('[data-el="stage-banner"]');
-    const hint = mount.locator('[data-el="escalation-hint"]');
-
-    await expect(mount).toContainText('ด่านที่ 2 / 4');
-    await assertMinimalUiNoClutter(page);
-    expect(await page.locator('.alarm-list').evaluate((el) => getComputedStyle(el).overflowY)).toBe('auto');
-
-    // Roblox Skip Modal Attempt 2
-    let caps = (await getState(page)).totalCaps;
-    const modal = await openSkipModal(page);
-    let since = await audioLogLength(page);
-    await modal.locator('[data-action="roblox-buy"]').click();
-    await expect(page.locator('#roblox-roast-banner')).toBeVisible();
-    await expectCapsToBe(page, ++caps);
-    expect((await getState(page)).skipAttempts).toBe(2);
-    await waitForRoast(page, 'normal', since);
-
-    // 0 alarms CAP
-    let s2 = createStage2State();
-    await mount.locator('[data-action="verify"]').click();
-    await expect(banner).toContainText(evaluateStage2Verify(s2).message);
-    await expectCapsToBe(page, ++caps);
-
-    // 1 alarm CAP
-    await mount.locator(`[data-alarm-id="${ALARM_ITEMS[0].id}"]`).click();
-    s2 = toggleAlarm(s2, ALARM_ITEMS[0].id);
-    await mount.locator('[data-action="verify"]').click();
-    await expect(banner).toContainText(evaluateStage2Verify(s2).message);
-    await expectCapsToBe(page, ++caps);
-
-    // 3 alarms CAP
-    await mount.locator(`[data-alarm-id="${ALARM_ITEMS[1].id}"]`).click();
-    await mount.locator(`[data-alarm-id="${ALARM_ITEMS[2].id}"]`).click();
-    s2 = toggleAlarm(toggleAlarm(s2, ALARM_ITEMS[1].id), ALARM_ITEMS[2].id);
-    await mount.locator('[data-action="verify"]').click();
-    await expect(banner).toContainText(evaluateStage2Verify(s2).message);
-    await expectCapsToBe(page, ++caps);
-
-    // Decoy x3 -> 6 consecutive CAPs (> 5) -> hint visible
-    const decoyMsg = evaluateStage2Decoy().message;
-    for (let i = 0; i < 3; i += 1) {
-      since = await audioLogLength(page);
-      await mount.locator('[data-action="decoy-first-alarm"]').click();
-      await expect(banner).toContainText(decoyMsg);
-      await expectCapsToBe(page, ++caps);
-      await waitForRoast(page, 'normal', since, { text: decoyMsg });
-    }
-    await expect(hint).toBeVisible();
-    await expect(hint).toHaveText(STAGE2_HINT_MESSAGE);
-
-    // Enable 3 more alarms (6 / 6) -> Pass
-    for (const item of ALARM_ITEMS.slice(3, 6)) {
-      await mount.locator(`[data-alarm-id="${item.id}"]`).click();
-    }
-    await expect(mount.locator('[data-el="alarm-counter"]')).toContainText('6 / 6');
-    await mount.locator('[data-action="verify"]').click();
+    // Give-up button passes ONLY on Reverse IQ (Math stage)
+    await mount.locator('[data-action="give-up"]').click();
     await expectTransition(page, 2);
     await nextStage(page);
   }
@@ -533,9 +545,18 @@ test('desktop: full 4-stage progression Entry -> Stage 1-4 -> Victory -> Play Ag
     let caps = (await getState(page)).totalCaps;
     const expectedFakeX = triggerFakeX(createStage3State()).message;
     const expectedFakeCta = triggerFakeCta(createStage3State()).message;
+    const expectedStage3GiveUp = triggerGiveUpCap(createStage3State()).message;
 
-    // 1 fake-x + 1 fake-cta + 4 fake-x = 6 consecutive CAPs (> 5)
+    // Give-up button trap on Fake X Boss -> CAP! roast, increments totalCaps, stays on Stage 3
     let since = await audioLogLength(page);
+    await mount.locator('[data-action="give-up"]').click();
+    await expect(banner).toContainText(expectedStage3GiveUp);
+    await expectCapsToBe(page, ++caps);
+    await waitForRoast(page, 'normal', since, { text: expectedStage3GiveUp });
+    expect((await getState(page)).stageId).toBe('stage3-fake-x-boss');
+
+    // 1 fake-x + 1 fake-cta + 4 fake-x (> 5 consecutive CAPs)
+    since = await audioLogLength(page);
     await clickTopAdAction(page, 'fake-x');
     await expect(banner).toContainText(expectedFakeX);
     await expectCapsToBe(page, ++caps);
@@ -596,9 +617,20 @@ test('desktop: full 4-stage progression Entry -> Stage 1-4 -> Victory -> Play Ag
     await page.keyboard.press('Escape');
     await expect(modal).toBeHidden();
 
+    // Give-up button trap on Stage 4 -> monk voice CAP! roast, increments totalCaps, stays active
+    let stage4Caps = (await getState(page)).totalCaps;
+    let since = await audioLogLength(page);
+    await page.locator('#stage-mount [data-action="give-up"]').click();
+    await expect(page.locator('#stage-mount [data-el="warning-banner"]')).toContainText(
+      ANTI_CHEAT_MESSAGES.MANUAL_GIVE_UP
+    );
+    await expectCapsToBe(page, ++stage4Caps);
+    await waitForRoast(page, 'monk', since, { text: ANTI_CHEAT_MESSAGES.MANUAL_GIVE_UP });
+    expect((await getState(page)).stageId).toBe('stage4-manussosi');
+
     // Clear testSignals so simulatedHold (Spacebar) controls Stage 4 signals
     await bridge(page, 'setSignals', null);
-    const since = await audioLogLength(page);
+    since = await audioLogLength(page);
     await holdSpace(page, {
       until: async () => {
         const s = await getState(page);
@@ -654,7 +686,7 @@ test('global #mute-toggle-btn mutes and unmutes speech and audio cleanly', async
   await expect(muteBtn).toHaveText('🔊');
 
   await page.locator('#entry-verify-btn').click();
-  await expect.poll(async () => (await getState(page)).stageId).toBe('stage1-reverse-iq');
+  await expect.poll(async () => (await getState(page)).stageId).toBe('stage2-human-alarm');
 
   await muteBtn.click();
   await expect(muteBtn).toHaveAttribute('aria-pressed', 'true');
@@ -663,7 +695,7 @@ test('global #mute-toggle-btn mutes and unmutes speech and audio cleanly', async
   expect((await getState(page)).muted).toBe(true);
 
   let since = await audioLogLength(page);
-  await submitStage1(page, NUMERIC_CAP);
+  await page.locator('#stage-mount [data-action="decoy-first-alarm"]').click();
   await expect
     .poll(async () => {
       const entries = (await getState(page)).audioLog.slice(since);
@@ -679,7 +711,7 @@ test('global #mute-toggle-btn mutes and unmutes speech and audio cleanly', async
   expect((await getState(page)).muted).toBe(false);
 
   since = await audioLogLength(page);
-  await submitStage1(page, GUESS_CAP);
+  await page.locator('#stage-mount [data-action="give-up"]').click();
   await expect
     .poll(async () => {
       const entries = (await getState(page)).audioLog.slice(since);
@@ -751,8 +783,8 @@ test('admin panel dual triggers (5 corner taps + Ctrl+Shift+D), Audience QR moda
 
   // 4-stage jumper + Escape precedence with Roblox modal
   for (const target of [
-    'stage1-reverse-iq',
     'stage2-human-alarm',
+    'stage1-reverse-iq',
     'stage3-fake-x-boss',
     'stage4-manussosi',
     'victory',
@@ -802,37 +834,38 @@ test('mobile (375x812): card width <= 480px, zero overflow across stages/scales,
   await assertTouchTargetMinSize(page.locator('#mute-toggle-btn'), 'mobile mute');
   await assertTouchTargetMinSize(page.locator('#entry-verify-btn'), 'mobile entry checkbox');
 
-  // Stage 1 mobile checks
+  // Stage 1 mobile checks (Human Alarm)
   await page.locator('#entry-verify-btn').click();
+  await expect.poll(async () => (await getState(page)).stageId).toBe('stage2-human-alarm');
+  await assertNoHorizontalOverflow(page, 'mobile stage1 alarm');
+  await assertMuteClearOfHeader(page, 'mobile stage1 alarm');
+  expect(await page.locator('#stage-mount .stage-card').evaluate((el) => el.getBoundingClientRect().width)).toBeLessThanOrEqual(480);
+  expect(await page.locator('.alarm-list').evaluate((el) => getComputedStyle(el).overflowY)).toBe('auto');
+  await assertTouchTargetMinSize(
+    page.locator('#stage-mount [data-alarm-id], #stage-mount [data-action="decoy-first-alarm"], #stage-mount [data-action="verify"], #stage-mount [data-action="give-up"], #stage-mount [data-action="open-skip-modal"]'),
+    'mobile stage1 alarm controls'
+  );
+
+  // Stage 2 mobile checks (Reverse IQ)
+  await openPresenter(page);
+  await page.locator('#presenter-overlay [data-jump="stage1-reverse-iq"]').click();
   await expect.poll(async () => (await getState(page)).stageId).toBe('stage1-reverse-iq');
-  await assertNoHorizontalOverflow(page, 'mobile stage1');
-  await assertMuteClearOfHeader(page, 'mobile stage1');
+  await closePresenter(page);
+  await assertNoHorizontalOverflow(page, 'mobile stage2 math');
+  await assertMuteClearOfHeader(page, 'mobile stage2 math');
   expect(await page.locator('#stage-mount .stage-card').evaluate((el) => el.getBoundingClientRect().width)).toBeLessThanOrEqual(480);
   expect(await page.locator('.math-problem-box').evaluate((el) => getComputedStyle(el).overflowX)).toBe('auto');
   await assertTouchTargetMinSize(
     page.locator('#stage-mount [data-action="verify"], #stage-mount [data-action="give-up"], #stage-mount [data-action="open-skip-modal"]'),
-    'mobile stage1 buttons'
+    'mobile stage2 math buttons'
   );
 
-  // Check scale 75%-150% zero overflow on Stage 1 mobile
+  // Check scale 75%-150% zero overflow on Reverse IQ mobile
   for (const scale of SCALES) {
     await setScale(page, scale);
-    await assertNoHorizontalOverflow(page, `mobile stage1 scale=${scale}`);
+    await assertNoHorizontalOverflow(page, `mobile stage2 math scale=${scale}`);
   }
   await setScale(page, '1');
-
-  // Stage 2 mobile checks
-  await openPresenter(page);
-  await page.locator('#presenter-overlay [data-jump="stage2-human-alarm"]').click();
-  await expect.poll(async () => (await getState(page)).stageId).toBe('stage2-human-alarm');
-  await closePresenter(page);
-  await assertNoHorizontalOverflow(page, 'mobile stage2');
-  await assertMuteClearOfHeader(page, 'mobile stage2');
-  expect(await page.locator('.alarm-list').evaluate((el) => getComputedStyle(el).overflowY)).toBe('auto');
-  await assertTouchTargetMinSize(
-    page.locator('#stage-mount [data-alarm-id], #stage-mount [data-action="decoy-first-alarm"], #stage-mount [data-action="verify"]'),
-    'mobile stage2 controls'
-  );
 
   // Stage 3 mobile checks @ 150% scale + pointer drag + touch targets @ 100%
   await openPresenter(page);
@@ -848,7 +881,7 @@ test('mobile (375x812): card width <= 480px, zero overflow across stages/scales,
   await page.evaluate(() => window.scrollTo(0, 0));
   await assertMuteClearOfHeader(page, 'mobile stage3');
   await assertTouchTargetMinSize(
-    page.locator('#stage-mount [data-ad-action="fake-x"], #stage-mount [data-ad-action="fake-cta"], #stage-mount [data-ad-action="real-close"], #stage-mount [data-action="boss-verify"]'),
+    page.locator('#stage-mount [data-ad-action="fake-x"], #stage-mount [data-ad-action="fake-cta"], #stage-mount [data-ad-action="real-close"], #stage-mount [data-action="boss-verify"], #stage-mount [data-action="give-up"]'),
     'mobile stage3 controls'
   );
 
@@ -864,7 +897,7 @@ test('mobile (375x812): card width <= 480px, zero overflow across stages/scales,
   await assertNoHorizontalOverflow(page, 'mobile stage4');
   await assertMuteClearOfHeader(page, 'mobile stage4');
   await assertTouchTargetMinSize(
-    page.locator('#stage-mount [data-action="replay-audio"], #stage-mount [data-action="verify-wai"], #stage-mount [data-action="open-skip-modal"]'),
+    page.locator('#stage-mount [data-action="replay-audio"], #stage-mount [data-action="verify-wai"], #stage-mount [data-action="give-up"], #stage-mount [data-action="open-skip-modal"]'),
     'mobile stage4 buttons'
   );
 

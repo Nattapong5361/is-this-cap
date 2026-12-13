@@ -1,6 +1,6 @@
 export const STAGE_ORDER = Object.freeze([
-  'stage1-reverse-iq',
   'stage2-human-alarm',
+  'stage1-reverse-iq',
   'stage3-fake-x-boss',
   'stage4-manussosi'
 ]);

@@ -2,8 +2,8 @@ import { formatDurationMmSs } from './game-state.js';
 
 const JUMPER_ITEMS = Object.freeze([
   Object.freeze({ target: 'entry', label: 'Start' }),
-  Object.freeze({ target: 'stage1-reverse-iq', label: '1: แคล' }),
-  Object.freeze({ target: 'stage2-human-alarm', label: '2: ปลุก' }),
+  Object.freeze({ target: 'stage2-human-alarm', label: '1: ปลุก' }),
+  Object.freeze({ target: 'stage1-reverse-iq', label: '2: แคล' }),
   Object.freeze({ target: 'stage3-fake-x-boss', label: '3: เว็บเถื่อน' }),
   Object.freeze({ target: 'stage4-manussosi', label: '4: มนุสฺโสสิ' }),
   Object.freeze({ target: 'victory', label: 'Win' })
