@@ -4,14 +4,19 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "start": "node tests/e2e/test-server.mjs",
+    "start:public": "node tests/e2e/test-server.mjs --tunnel",
     "serve": "npx.cmd serve -l 4173 .",
     "setup:mediapipe": "node scripts/setup_mediapipe.mjs",
+    "setup:vendor": "node scripts/setup_vendor.mjs",
     "test:unit": "node --test tests/unit/*.test.mjs",
     "test:e2e": "playwright test",
     "test": "npm.cmd run test:unit && npm.cmd run test:e2e"
   },
   "dependencies": {
-    "@mediapipe/hands": "^0.4.1675469240"
+    "@mediapipe/hands": "^0.4.1675469240",
+    "katex": "^0.19.1",
+    "qrcode": "^1.5.4"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0"

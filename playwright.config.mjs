@@ -1,5 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const TEST_PORT = Number(process.env.PLAYWRIGHT_PORT || 4173);
+const TEST_ORIGIN = `http://127.0.0.1:${TEST_PORT}`;
+
 export default defineConfig({
   testDir: './tests/e2e',
   timeout: 30_000,
@@ -10,7 +13,7 @@ export default defineConfig({
   reporter: [['list']],
   outputDir: 'test-results',
   use: {
-    baseURL: 'http://127.0.0.1:4173',
+    baseURL: TEST_ORIGIN,
     viewport: { width: 1280, height: 720 },
     trace: 'on-first-retry',
     screenshot: 'only-on-failure'
@@ -31,7 +34,8 @@ export default defineConfig({
   ],
   webServer: {
     command: 'node tests/e2e/test-server.mjs',
-    url: 'http://127.0.0.1:4173',
+    url: TEST_ORIGIN,
+    env: { PORT: String(TEST_PORT) },
     reuseExistingServer: !process.env.CI
   }
 });

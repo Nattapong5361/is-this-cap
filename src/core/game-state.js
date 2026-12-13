@@ -1,9 +1,8 @@
 export const STAGE_ORDER = Object.freeze([
-  'stage1-homophone-grid',
-  'stage2-reverse-iq',
-  'stage3-human-alarm',
-  'stage4-fake-x-boss',
-  'stage5-manussosi'
+  'stage1-reverse-iq',
+  'stage2-human-alarm',
+  'stage3-fake-x-boss',
+  'stage4-manussosi'
 ]);
 
 export function formatDurationMmSs(ms) {

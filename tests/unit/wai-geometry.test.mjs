@@ -4,7 +4,7 @@ import {
   createWaiStateTracker,
   evaluateEdgeOnPrayerHand,
   evaluateWaiLandmarks
-} from '../../src/stages/stage5-manussosi/wai-detector.js';
+} from '../../src/stages/stage4-manussosi/wai-detector.js';
 
 function makeHand({ wrist, palm, tip }) {
   const landmarks = Array.from({ length: 21 }, () => ({ x: 0.5, y: 0.5, z: 0 }));

@@ -21,6 +21,9 @@ const SPEECH_TEXT = Object.freeze({
   monk_pass: 'สาธุ ยืนยันแล้วว่าเจ้าคือมนุษย์ตัวจริง ไม่ใช่พญานาคหรือบอท'
 });
 
+const MONK_SPEECH_OPTIONS = Object.freeze({ rate: 0.85, pitch: 0.75 });
+const NORMAL_SPEECH_OPTIONS = Object.freeze({ rate: 1.15, pitch: 1.1 });
+
 function getGlobalAudioContextCtor() {
   return globalThis.AudioContext || globalThis.webkitAudioContext || null;
 }
@@ -35,16 +38,27 @@ export function createAudioManager(deps = {}) {
   const AudioContextCtor = typeof deps.audioContext === 'function'
     ? deps.audioContext
     : (deps.AudioContextCtor ?? getGlobalAudioContextCtor());
+  const roastCuePaths = deps.roastCuePaths && typeof deps.roastCuePaths === 'object'
+    ? { ...deps.roastCuePaths }
+    : {};
 
   const log = [];
   const brokenCues = new Set();
+  const brokenRoastSrcs = new Set();
   const cueAudios = new Map();
+  const roastAudios = new Map();
   let ctx = injectedCtx;
   let activeMonkAudio = null;
   let monkPlaySeq = 0;
+  let muted = false;
 
-  function logCue(cueId, mode) {
-    log.push({ cueId, mode, timestamp: Date.now() });
+  function logEntry(cueId, mode, extra = null) {
+    const entry = { cueId, mode, timestamp: Date.now() };
+    if (extra) {
+      if (extra.text !== undefined) entry.text = extra.text;
+      if (extra.roastMode !== undefined) entry.roastMode = extra.roastMode;
+    }
+    log.push(entry);
   }
 
   function getOrRecreateAudioContext() {
@@ -67,23 +81,28 @@ export function createAudioManager(deps = {}) {
     cueAudios.delete(cueId);
   }
 
-  function createCueElement(cueId) {
-    if (!AudioCtor || brokenCues.has(cueId)) return null;
-    let audioEl = cueAudios.get(cueId);
+  function createAudioElement(src, cacheMap, brokenSet, brokenKey) {
+    if (!AudioCtor || !src || brokenSet.has(brokenKey)) return null;
+    let audioEl = cacheMap.get(brokenKey);
     if (audioEl) return audioEl;
 
     try {
-      audioEl = new AudioCtor(CUE_PATHS[cueId]);
+      audioEl = new AudioCtor(src);
       audioEl.preload = 'auto';
-      audioEl.addEventListener?.('error', () => markCueBroken(cueId));
-      cueAudios.set(cueId, audioEl);
+      audioEl.addEventListener?.('error', () => {
+        brokenSet.add(brokenKey);
+        cacheMap.delete(brokenKey);
+      });
+      cacheMap.set(brokenKey, audioEl);
       if (audioEl.error) {
-        markCueBroken(cueId);
+        brokenSet.add(brokenKey);
+        cacheMap.delete(brokenKey);
         return null;
       }
       return audioEl;
     } catch {
-      markCueBroken(cueId);
+      brokenSet.add(brokenKey);
+      cacheMap.delete(brokenKey);
       return null;
     }
   }
@@ -113,13 +132,10 @@ export function createAudioManager(deps = {}) {
     }
   }
 
-  async function playAudioCue(cueId, volume, expectedMonkSeq = null) {
-    const isMonkCue = cueId !== 'temple_bell';
-    const audioEl = createCueElement(cueId);
+  async function playManagedAudioElement(audioEl, volume, isMonkChannel, expectedMonkSeq, onBroken) {
     if (!audioEl) return 'failed';
-
     try {
-      audioEl.volume = volume ?? DEFAULT_VOLUMES[cueId] ?? 1;
+      audioEl.volume = volume;
       if (audioEl.readyState > 0) {
         try {
           audioEl.currentTime = 0;
@@ -128,52 +144,52 @@ export function createAudioManager(deps = {}) {
         }
       }
 
-      if (isMonkCue) {
+      if (isMonkChannel) {
         activeMonkAudio = audioEl;
       }
 
       await audioEl.play();
 
-      if (isMonkCue && expectedMonkSeq !== monkPlaySeq) {
+      if (isMonkChannel && expectedMonkSeq !== monkPlaySeq) {
         if (activeMonkAudio !== audioEl) {
           stopAudioElement(audioEl);
         }
         return 'superseded';
       }
 
-      if (audioEl.error || brokenCues.has(cueId)) {
-        if (isMonkCue && activeMonkAudio === audioEl) {
+      if (audioEl.error) {
+        if (isMonkChannel && activeMonkAudio === audioEl) {
           activeMonkAudio = null;
         }
-        markCueBroken(cueId);
+        onBroken();
         return 'failed';
       }
 
       return 'played';
     } catch (err) {
-      if (isMonkCue && expectedMonkSeq !== monkPlaySeq) {
+      if (isMonkChannel && expectedMonkSeq !== monkPlaySeq) {
         if (activeMonkAudio !== audioEl) {
           stopAudioElement(audioEl);
         }
         return 'superseded';
       }
-      if (isMonkCue && activeMonkAudio === audioEl) {
+      if (isMonkChannel && activeMonkAudio === audioEl) {
         activeMonkAudio = null;
       }
       if (err?.name !== 'AbortError') {
-        markCueBroken(cueId);
+        onBroken();
       }
       return 'failed';
     }
   }
 
-  function speak(text) {
-    if (!speechSynth || !UtteranceCtor) return false;
+  function speak(text, { rate = MONK_SPEECH_OPTIONS.rate, pitch = MONK_SPEECH_OPTIONS.pitch } = {}) {
+    if (!speechSynth || !UtteranceCtor || !text) return false;
     try {
       const utterance = new UtteranceCtor(text);
       utterance.lang = 'th-TH';
-      utterance.pitch = 0.7;
-      utterance.rate = 0.85;
+      utterance.pitch = pitch;
+      utterance.rate = rate;
       speechSynth.cancel?.();
       speechSynth.speak(utterance);
       return true;
@@ -226,8 +242,45 @@ export function createAudioManager(deps = {}) {
     }
   }
 
+  function stopAll() {
+    monkPlaySeq += 1;
+    for (const audioEl of cueAudios.values()) {
+      stopAudioElement(audioEl);
+    }
+    for (const audioEl of roastAudios.values()) {
+      stopAudioElement(audioEl);
+    }
+    activeMonkAudio = null;
+    try {
+      speechSynth?.cancel?.();
+    } catch {
+      // Ignore.
+    }
+  }
+
   return {
+    isMuted() {
+      return muted;
+    },
+
+    setMuted(nextMuted) {
+      muted = Boolean(nextMuted);
+      if (muted) {
+        stopAll();
+      }
+      return muted;
+    },
+
+    toggleMuted() {
+      return this.setMuted(!muted);
+    },
+
     async unlock() {
+      try {
+        speechSynth?.cancel?.();
+      } catch {
+        // Ignore.
+      }
       const audioCtx = getOrRecreateAudioContext();
       if (audioCtx && audioCtx.state === 'suspended') {
         try {
@@ -245,7 +298,7 @@ export function createAudioManager(deps = {}) {
 
     preload() {
       for (const cueId of Object.keys(CUE_PATHS)) {
-        const audioEl = createCueElement(cueId);
+        const audioEl = createAudioElement(CUE_PATHS[cueId], cueAudios, brokenCues, cueId);
         try {
           audioEl?.load?.();
         } catch {
@@ -256,52 +309,116 @@ export function createAudioManager(deps = {}) {
 
     async play(cueId, options = {}) {
       if (!CUE_PATHS[cueId]) {
-        logCue(cueId, 'noop');
+        logEntry(cueId, 'noop');
         return { mode: 'noop', cueId };
       }
 
+      if (muted) {
+        logEntry(cueId, 'muted');
+        return { mode: 'muted', cueId };
+      }
+
+      const isMonkCue = cueId !== 'temple_bell';
       let expectedMonkSeq = null;
-      if (cueId !== 'temple_bell') {
+      if (isMonkCue) {
         stopMonkAudio();
         expectedMonkSeq = monkPlaySeq;
       }
 
       if (!brokenCues.has(cueId) && AudioCtor) {
-        const status = await playAudioCue(cueId, options.volume, expectedMonkSeq);
-        if (status === 'played') {
-          logCue(cueId, 'audio');
+        const audioEl = createAudioElement(CUE_PATHS[cueId], cueAudios, brokenCues, cueId);
+        const status = await playManagedAudioElement(
+          audioEl,
+          options.volume ?? DEFAULT_VOLUMES[cueId] ?? 1,
+          isMonkCue,
+          expectedMonkSeq,
+          () => markCueBroken(cueId)
+        );
+        if (muted) {
+          stopAudioElement(audioEl);
+          if (isMonkCue && activeMonkAudio === audioEl) {
+            activeMonkAudio = null;
+          }
+          logEntry(cueId, 'muted');
+          return { mode: 'muted', cueId };
+        }
+        if (status === 'played' && !brokenCues.has(cueId)) {
+          logEntry(cueId, 'audio');
           return { mode: 'audio', cueId };
         }
         if (status === 'superseded') {
-          logCue(cueId, 'noop');
+          logEntry(cueId, 'noop');
           return { mode: 'noop', cueId };
         }
       }
 
       if (cueId === 'temple_bell') {
         const mode = playOscillatorChime() ? 'chime' : 'noop';
-        logCue(cueId, mode);
+        logEntry(cueId, mode);
         return { mode, cueId };
       }
 
       const text = SPEECH_TEXT[cueId];
-      const mode = text && speak(text) ? 'speech' : 'noop';
-      logCue(cueId, mode);
+      const mode = text && speak(text, MONK_SPEECH_OPTIONS) ? 'speech' : 'noop';
+      logEntry(cueId, mode);
       return { mode, cueId };
     },
 
-    stopAll() {
-      monkPlaySeq += 1;
-      for (const audioEl of cueAudios.values()) {
-        stopAudioElement(audioEl);
+    async speakRoast(text, options = {}) {
+      const roastMode = options.mode === 'monk' ? 'monk' : 'normal';
+      const cueId = options.cueId ?? (roastMode === 'monk' ? 'roast-monk' : 'roast');
+      const resolvedSrc = options.audioSrc ?? (options.cueId && roastCuePaths[options.cueId] ? roastCuePaths[options.cueId] : null);
+
+      if (muted) {
+        logEntry(cueId, 'muted', { text, roastMode });
+        return { mode: 'muted', cueId, roastMode };
       }
-      activeMonkAudio = null;
-      try {
-        speechSynth?.cancel?.();
-      } catch {
-        // Ignore.
+
+      if (!text && !resolvedSrc) {
+        logEntry(cueId, 'noop', { text, roastMode });
+        return { mode: 'noop', cueId, roastMode };
       }
+
+      stopMonkAudio();
+      const expectedMonkSeq = monkPlaySeq;
+
+      if (resolvedSrc && !brokenRoastSrcs.has(resolvedSrc) && AudioCtor) {
+        const audioEl = createAudioElement(resolvedSrc, roastAudios, brokenRoastSrcs, resolvedSrc);
+        const status = await playManagedAudioElement(
+          audioEl,
+          options.volume ?? 1,
+          true,
+          expectedMonkSeq,
+          () => {
+            brokenRoastSrcs.add(resolvedSrc);
+            roastAudios.delete(resolvedSrc);
+          }
+        );
+        if (muted) {
+          stopAudioElement(audioEl);
+          if (activeMonkAudio === audioEl) {
+            activeMonkAudio = null;
+          }
+          logEntry(cueId, 'muted', { text, roastMode });
+          return { mode: 'muted', cueId, roastMode };
+        }
+        if (status === 'played' && !brokenRoastSrcs.has(resolvedSrc)) {
+          logEntry(cueId, 'audio', { text, roastMode });
+          return { mode: 'audio', cueId, roastMode };
+        }
+        if (status === 'superseded') {
+          logEntry(cueId, 'noop', { text, roastMode });
+          return { mode: 'noop', cueId, roastMode };
+        }
+      }
+
+      const speechOpts = roastMode === 'monk' ? MONK_SPEECH_OPTIONS : NORMAL_SPEECH_OPTIONS;
+      const mode = text && speak(text, speechOpts) ? 'speech' : 'noop';
+      logEntry(cueId, mode, { text, roastMode });
+      return { mode, cueId, roastMode };
     },
+
+    stopAll,
 
     getLog() {
       return log.slice();

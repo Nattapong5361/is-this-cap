@@ -7,14 +7,11 @@ import {
 } from './core/game-state.js';
 import { createRobloxSkipModal } from './core/roblox-skip-modal.js';
 import { createPresenterOverlay } from './core/presenter-overlay.js';
-import { createStage1HomophoneGrid } from './stages/stage1-homophone-grid/stage1.js';
-import { createStage2ReverseIq } from './stages/stage2-reverse-iq/stage2.js';
-import { createStage3HumanAlarm } from './stages/stage3-human-alarm/stage3.js';
-import { createStage4FakeXBoss } from './stages/stage4-fake-x-boss/stage4.js';
-import { createStage5Manussosi } from './stages/stage5-manussosi/stage5.js';
+import { createAudienceQrModal } from './core/audience-qr-modal.js';
 
 const entryViewEl = document.getElementById('entry-view');
 const entryVerifyBtn = document.getElementById('entry-verify-btn');
+const muteToggleBtn = document.getElementById('mute-toggle-btn');
 const permissionErrorViewEl = document.getElementById('permission-error-view');
 const permissionErrorTitleEl = document.getElementById('permission-error-title');
 const permissionErrorDetailEl = document.getElementById('permission-error-detail');
@@ -31,6 +28,7 @@ const victoryTimeEl = document.querySelector('[data-el="victory-time"]');
 const victoryPlayAgainBtn = document.getElementById('victory-play-again-btn');
 const robloxModalMountEl = document.getElementById('roblox-modal-mount');
 const robloxRoastBannerEl = document.getElementById('roblox-roast-banner');
+const audienceQrMountEl = document.getElementById('audience-qr-mount');
 const presenterOverlayEl = document.getElementById('presenter-overlay');
 
 const audio = createAudioManager();
@@ -89,13 +87,20 @@ function describeMediaError(err) {
   if (name === 'SecurityError') {
     return {
       title: 'เบราว์เซอร์ไม่อนุญาตกล้อง/ไมโครโฟนในบริบทนี้',
-      detail: 'กรุณาเปิดแอปผ่าน HTTPS หรือ localhost เพื่อให้ระบบเข้าถึงกล้องและไมโครโฟนได้อย่างปลอดภัย'
+      detail: 'เบราว์เซอร์มือถือบล็อกกล้องและไมโครโฟนบน HTTP ปกติ กรุณาเปิดผ่านลิงก์ HTTPS (เช่น https://<IP เครื่องคอม>:4443 จากหน้า QR) แล้วกด Advanced -> Proceed'
     };
   }
   return {
     title: 'ไม่สามารถเปิดกล้องและไมโครโฟนได้',
     detail: 'โปรดตรวจสอบอุปกรณ์กล้องและไมโครโฟนของคุณ แล้วลองขอสิทธิ์ใหม่อีกครั้ง'
   };
+}
+
+function syncMuteButton() {
+  const muted = audio.isMuted();
+  muteToggleBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
+  muteToggleBtn.setAttribute('aria-label', muted ? 'เปิดเสียง' : 'ปิดเสียง');
+  muteToggleBtn.textContent = muted ? '🔇' : '🔊';
 }
 
 function clearRoastBanner() {
@@ -115,8 +120,8 @@ function showView(nextView) {
 
 function renderTransition({ certifiedLabel, message }) {
   const idx = STAGE_ORDER.indexOf(stageId);
-  const progressNumber = Math.max(1, Math.min(5, idx >= 0 ? idx + 1 : stageNumber ?? 1));
-  transitionProgressEl.textContent = `ผ่านด่านที่ ${progressNumber} / 5`;
+  const progressNumber = Math.max(1, Math.min(4, idx >= 0 ? idx + 1 : stageNumber ?? 1));
+  transitionProgressEl.textContent = `ผ่านด่านที่ ${progressNumber} / 4`;
   transitionStampEl.textContent = certifiedLabel || 'CERTIFIED: NO CAP ✅';
   transitionMessageEl.textContent = message || '';
 }
@@ -133,7 +138,7 @@ function renderVictory() {
 }
 
 function getCurrentAntiCheatState() {
-  if (stageId !== 'stage5-manussosi') return null;
+  if (stageId !== 'stage4-manussosi') return null;
   return activeHandle?.testActions?.getAntiCheatState?.() ?? lastCompletedAntiCheatState;
 }
 
@@ -157,10 +162,10 @@ const stageManager = createStageManager({
   audio,
   onComplete: ({ stageId: completedStageId, certifiedLabel, message }) => {
     const completionToken = navGeneration;
-    const isStage5 = completedStageId === 'stage5-manussosi';
-    stageStatus = isStage5 ? 'completed' : 'transition';
+    const isStage4 = completedStageId === 'stage4-manussosi';
+    stageStatus = isStage4 ? 'completed' : 'transition';
 
-    if (isStage5) {
+    if (isStage4) {
       gameState.finishRun();
       lastCompletedAntiCheatState = activeHandle?.testActions?.getAntiCheatState?.() ?? null;
     } else {
@@ -173,7 +178,7 @@ const stageManager = createStageManager({
     stageManager.destroyCurrent().then(() => {
       if (completionToken !== navGeneration) return;
       activeHandle = null;
-      if (isStage5) {
+      if (isStage4) {
         stopActiveStream();
       }
       renderTransition({ certifiedLabel, message });
@@ -182,7 +187,37 @@ const stageManager = createStageManager({
   }
 });
 
-function buildStage5Deps() {
+const robloxModal = createRobloxSkipModal({
+  mountEl: robloxModalMountEl,
+  roastBannerEl: robloxRoastBannerEl,
+  gameState,
+  audio,
+  onOpenChange: (isOpen) => {
+    if (stageId === 'stage1-reverse-iq' && activeHandle) {
+      activeHandle.demoActions?.setModalPaused?.(isOpen);
+    }
+    refreshPresenterDiagnostics();
+  }
+});
+
+function resolveDefaultShareUrl() {
+  try {
+    const base = new URL('./', window.location.href).href;
+    return base.endsWith('/') ? base.slice(0, -1) : base;
+  } catch {
+    return window.location.origin;
+  }
+}
+
+const audienceQrModal = createAudienceQrModal({
+  mountEl: audienceQrMountEl,
+  defaultUrl: resolveDefaultShareUrl(),
+  onOpenChange: () => {
+    refreshPresenterDiagnostics();
+  }
+});
+
+function buildStage4Deps() {
   return {
     getStream: () => activeStream,
     onHoldChange: (active) => {
@@ -194,27 +229,55 @@ function buildStage5Deps() {
       }
       presenterOverlay.setSpaceActive(false);
     },
-    isSpaceBlocked: () => robloxModal.isOpen()
+    isSpaceBlocked: () => robloxModal.isOpen() || audienceQrModal.isOpen()
   };
 }
 
-stageManager.register(createStage1HomophoneGrid());
-stageManager.register(createStage2ReverseIq());
-stageManager.register(createStage3HumanAlarm());
-stageManager.register(createStage4FakeXBoss());
-stageManager.register(createStage5Manussosi(buildStage5Deps()));
+const STAGE_FACTORIES = {
+  'stage1-reverse-iq': async () => (await import('./stages/stage1-reverse-iq/stage1.js')).createStage1ReverseIq(),
+  'stage2-human-alarm': async () => (await import('./stages/stage2-human-alarm/stage2.js')).createStage2HumanAlarm(),
+  'stage3-fake-x-boss': async () => (await import('./stages/stage3-fake-x-boss/stage3.js')).createStage3FakeXBoss(),
+  'stage4-manussosi': async () =>
+    (await import('./stages/stage4-manussosi/stage4.js')).createStage4Manussosi(buildStage4Deps())
+};
+const stageLoadPromises = new Map();
 
-const robloxModal = createRobloxSkipModal({
-  mountEl: robloxModalMountEl,
-  roastBannerEl: robloxRoastBannerEl,
-  gameState,
-  onOpenChange: (isOpen) => {
-    if (stageId === 'stage2-reverse-iq' && activeHandle) {
-      activeHandle.demoActions?.setModalPaused?.(isOpen);
-    }
-    refreshPresenterDiagnostics();
+function ensureStageRegistered(targetStageId) {
+  const existing = stageLoadPromises.get(targetStageId);
+  if (existing) return existing;
+
+  const factory = STAGE_FACTORIES[targetStageId];
+  if (!factory) {
+    return Promise.reject(new Error(`Unknown stage: ${targetStageId}`));
   }
-});
+
+  const promise = factory()
+    .then((def) => {
+      stageManager.register(def);
+      return def;
+    })
+    .catch((err) => {
+      stageLoadPromises.delete(targetStageId);
+      throw err;
+    });
+  stageLoadPromises.set(targetStageId, promise);
+  return promise;
+}
+
+function prefetchNextStage(currentStageId) {
+  const idx = currentStageId ? STAGE_ORDER.indexOf(currentStageId) : -1;
+  const nextId = idx >= 0 && idx + 1 < STAGE_ORDER.length ? STAGE_ORDER[idx + 1] : STAGE_ORDER[0];
+  if (!nextId || stageLoadPromises.has(nextId)) return;
+
+  const trigger = () => {
+    void ensureStageRegistered(nextId).catch(() => {});
+  };
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(trigger, { timeout: 1500 });
+  } else {
+    setTimeout(trigger, 600);
+  }
+}
 
 function onCap(reason = null) {
   gameState.recordCap(reason);
@@ -238,13 +301,15 @@ function buildStageContext() {
   };
 }
 
-async function mountNonStage5(targetStageId, navToken) {
+async function mountNonStage4(targetStageId, navToken) {
   if (navToken !== navGeneration) return;
   lastCompletedAntiCheatState = null;
   stageId = targetStageId;
   stageNumber = STAGE_ORDER.indexOf(targetStageId) + 1;
   stageStatus = 'active';
   showView('stage');
+  await ensureStageRegistered(targetStageId);
+  if (navToken !== navGeneration) return;
   const handle = await stageManager.start(targetStageId, buildStageContext());
   if (navToken !== navGeneration) {
     await stageManager.destroyCurrent();
@@ -255,26 +320,33 @@ async function mountNonStage5(targetStageId, navToken) {
     activeHandle.testActions.setSignals(pendingTestSignals);
   }
   refreshPresenterDiagnostics();
+  prefetchNextStage(targetStageId);
 }
 
-async function enterStage5(navToken) {
+async function enterStage4(navToken) {
   lastCompletedAntiCheatState = null;
-  stageId = 'stage5-manussosi';
-  stageNumber = 5;
-  stageStatus = 'active';
+  stageId = 'stage4-manussosi';
+  stageNumber = 4;
+  stageStatus = 'requesting-media';
   showView('stage');
 
   try {
     if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
       const missingErr = new Error('MediaDevices API unavailable');
-      missingErr.name = 'NotFoundError';
+      missingErr.name =
+        typeof window !== 'undefined' && window.isSecureContext === false
+          ? 'SecurityError'
+          : 'NotFoundError';
       throw missingErr;
     }
 
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
-      audio: { echoCancellation: true, noiseSuppression: true }
-    });
+    const [stream] = await Promise.all([
+      navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: { echoCancellation: true, noiseSuppression: true }
+      }),
+      ensureStageRegistered('stage4-manussosi')
+    ]);
 
     if (navToken !== navGeneration) {
       stopMediaStream(stream);
@@ -282,13 +354,14 @@ async function enterStage5(navToken) {
     }
 
     setStageStream(stream);
-    const handle = await stageManager.start('stage5-manussosi', buildStageContext());
+    const handle = await stageManager.start('stage4-manussosi', buildStageContext());
     if (navToken !== navGeneration) {
       await stageManager.destroyCurrent();
       stopActiveStream();
       return;
     }
     activeHandle = handle;
+    stageStatus = 'active';
     if (pendingTestSignals !== null && activeHandle?.testActions?.setSignals) {
       activeHandle.testActions.setSignals(pendingTestSignals);
     }
@@ -299,8 +372,8 @@ async function enterStage5(navToken) {
     permissionErrorTitleEl.textContent = title;
     permissionErrorDetailEl.textContent = detail;
     activeHandle = null;
-    stageId = 'stage5-manussosi';
-    stageNumber = 5;
+    stageId = 'stage4-manussosi';
+    stageNumber = 4;
     stageStatus = 'permission-error';
     showView('permission-error');
   }
@@ -311,6 +384,7 @@ async function navigateToTarget(target) {
   stopActiveStream();
   audio.stopAll();
   robloxModal.close();
+  audienceQrModal.close();
   clearRoastBanner();
   lastCompletedAntiCheatState = null;
   activeHandle = null;
@@ -338,11 +412,11 @@ async function navigateToTarget(target) {
     if (gameState.getSnapshot().startedAtMs === null) {
       gameState.startRun();
     }
-    if (target === 'stage5-manussosi') {
-      await enterStage5(token);
+    if (target === 'stage4-manussosi') {
+      await enterStage4(token);
       return;
     }
-    await mountNonStage5(target, token);
+    await mountNonStage4(target, token);
   }
 }
 
@@ -351,6 +425,7 @@ async function startFromEntry() {
   stopActiveStream();
   audio.stopAll();
   robloxModal.close();
+  audienceQrModal.close();
   clearRoastBanner();
   lastCompletedAntiCheatState = null;
   activeHandle = null;
@@ -358,7 +433,7 @@ async function startFromEntry() {
   if (token !== navGeneration) return;
 
   gameState.startRun();
-  await mountNonStage5('stage1-homophone-grid', token);
+  await mountNonStage4('stage1-reverse-iq', token);
 }
 
 async function advanceFromTransition() {
@@ -367,7 +442,7 @@ async function advanceFromTransition() {
   const nextStageId = idx >= 0 && idx < STAGE_ORDER.length - 1 ? STAGE_ORDER[idx + 1] : null;
 
   if (!nextStageId) {
-    if (stageId === 'stage5-manussosi') {
+    if (stageId === 'stage4-manussosi') {
       audio.stopAll();
       renderVictory();
     }
@@ -378,23 +453,27 @@ async function advanceFromTransition() {
   stopActiveStream();
   audio.stopAll();
   robloxModal.close();
+  audienceQrModal.close();
   clearRoastBanner();
   lastCompletedAntiCheatState = null;
   activeHandle = null;
   await stageManager.destroyCurrent();
   if (token !== navGeneration) return;
 
-  if (nextStageId === 'stage5-manussosi') {
-    await enterStage5(token);
+  if (nextStageId === 'stage4-manussosi') {
+    await enterStage4(token);
     return;
   }
 
-  await mountNonStage5(nextStageId, token);
+  await mountNonStage4(nextStageId, token);
 }
 
 const presenterOverlay = createPresenterOverlay({
   overlayEl: presenterOverlayEl,
-  isEscapeBlocked: () => robloxModal.isOpen(),
+  isEscapeBlocked: () => robloxModal.isOpen() || audienceQrModal.isOpen(),
+  onShowAudienceQr: () => {
+    audienceQrModal.open(window.location.origin);
+  },
   onJump: async (target) => {
     await navigateToTarget(target);
   },
@@ -412,7 +491,7 @@ const presenterOverlay = createPresenterOverlay({
   onResetStage: async () => {
     if (view !== 'stage') return;
     clearRoastBanner();
-    if (stageId === 'stage5-manussosi') {
+    if (stageId === 'stage4-manussosi') {
       audio.stopAll();
     }
     await stageManager.resetCurrent();
@@ -420,6 +499,10 @@ const presenterOverlay = createPresenterOverlay({
       stageStatus = 'active';
     }
     refreshPresenterDiagnostics();
+  },
+  onResetAll: async () => {
+    audienceQrModal.close();
+    await navigateToTarget('entry');
   },
   onScaleChange: (scale) => {
     demoScale = scale;
@@ -473,6 +556,13 @@ overlayVisibilityObserver.observe(presenterOverlayEl, {
   attributeFilter: ['hidden']
 });
 
+muteToggleBtn.addEventListener('click', () => {
+  audio.toggleMuted();
+  syncMuteButton();
+prefetchNextStage(null);
+  refreshPresenterDiagnostics();
+});
+
 entryVerifyBtn.addEventListener('click', async () => {
   if (entryVerifyBtn.disabled) return;
   entryVerifyBtn.disabled = true;
@@ -489,7 +579,7 @@ permissionRetryBtn.addEventListener('click', async () => {
   permissionRetryBtn.disabled = true;
   const token = ++navGeneration;
   try {
-    await enterStage5(token);
+    await enterStage4(token);
   } finally {
     permissionRetryBtn.disabled = false;
   }
@@ -510,6 +600,9 @@ window.addEventListener('beforeunload', () => {
   overlayVisibilityObserver.disconnect();
   stopActiveStream();
 });
+
+syncMuteButton();
+prefetchNextStage(null);
 
 window.__IS_THIS_CAP_TEST__ = {
   setSignals(signals) {
@@ -537,7 +630,9 @@ window.__IS_THIS_CAP_TEST__ = {
       totalCaps: snap.totalCaps,
       totalTimeMs: snap.totalTimeMs,
       skipAttempts: snap.skipAttempts,
+      muted: audio.isMuted(),
       overlayVisible: presenterOverlay.isVisible(),
+      audienceQrVisible: audienceQrModal.isOpen(),
       demoScale,
       audioLog: audio.getLog(),
       antiCheatState: getCurrentAntiCheatState(),
@@ -547,10 +642,11 @@ window.__IS_THIS_CAP_TEST__ = {
 
   async reset() {
     pendingTestSignals = null;
+    audienceQrModal.close();
     if (view === 'stage' && activeHandle) {
       activeHandle.testActions?.setSignals?.(null);
       clearRoastBanner();
-      if (stageId === 'stage5-manussosi') {
+      if (stageId === 'stage4-manussosi') {
         audio.stopAll();
       }
       await stageManager.resetCurrent();

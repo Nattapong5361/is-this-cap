@@ -6,14 +6,14 @@ import {
   formatDurationMmSs
 } from '../../src/core/game-state.js';
 
-test('STAGE_ORDER lists all 5 stages in canonical order', () => {
+test('STAGE_ORDER lists all 4 stages in canonical v2.1 order', () => {
   assert.deepEqual(STAGE_ORDER, [
-    'stage1-homophone-grid',
-    'stage2-reverse-iq',
-    'stage3-human-alarm',
-    'stage4-fake-x-boss',
-    'stage5-manussosi'
+    'stage1-reverse-iq',
+    'stage2-human-alarm',
+    'stage3-fake-x-boss',
+    'stage4-manussosi'
   ]);
+  assert.equal(new Set(STAGE_ORDER).size, STAGE_ORDER.length);
 });
 
 test('formatDurationMmSs handles edge cases (negative, NaN, 0, >60m)', () => {
@@ -27,6 +27,7 @@ test('formatDurationMmSs handles edge cases (negative, NaN, 0, >60m)', () => {
     [9000, '00:09'],
     [59_999, '00:59'],
     [60_000, '01:00'],
+    [65_000, '01:05'],
     [3_661_000, '61:01']
   ];
   for (const [ms, expected] of cases) {
@@ -46,16 +47,17 @@ test('createGameState tracks startRun, recordCap, recordSkipAttempt, finishRun, 
   assert.equal(initial.formattedTime, '00:00');
   assert.equal(initial.isRunning, false);
   assert.equal(initial.isCompleted, false);
+  assert.equal(gs.getElapsedMs(12_345), 0);
 
   const started = gs.startRun(10_000);
   assert.equal(started.startedAtMs, 10_000);
   assert.equal(started.isRunning, true);
   assert.equal(gs.getElapsedMs(14_500), 4500);
 
-  const afterCap = gs.recordCap('rot-rd');
+  const afterCap = gs.recordCap('numeric-answer');
   assert.equal(afterCap.totalCaps, 1);
   assert.equal(afterCap.skipAttempts, 0);
-  assert.equal(afterCap.lastCapReason, 'rot-rd');
+  assert.equal(afterCap.lastCapReason, 'numeric-answer');
 
   const afterSkip1 = gs.recordSkipAttempt(15_000);
   assert.equal(afterSkip1.skipAttempts, 1);
@@ -71,7 +73,6 @@ test('createGameState tracks startRun, recordCap, recordSkipAttempt, finishRun, 
   assert.equal(finished.formattedTime, '01:05');
   assert.equal(finished.isRunning, false);
   assert.equal(finished.isCompleted, true);
-  // Elapsed time remains frozen after finishRun
   assert.equal(gs.getElapsedMs(999_999), 65_000);
   assert.equal(gs.getSnapshot(999_999).totalTimeMs, 65_000);
 

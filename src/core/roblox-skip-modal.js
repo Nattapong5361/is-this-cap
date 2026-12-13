@@ -1,19 +1,17 @@
 const ROAST_MESSAGES = Object.freeze({
-  first: 'CAP! 🧢 เงินในบัญชียังมี 0 R$ กล้ากดซื้อ 99,999 R$ อีกนะ! กลับไปเล่นเองเลย!',
-  second: 'CAP! 🧢 Pay-to-Win ใช้กับเว็บนี้ไม่ได้หรอกจ้า เลิกขี้เกียจแล้วแก้โจทย์ซะ!',
-  repeated: 'CAP! 🧢 กดย้ำขนาดนี้เอาตังค์ไปซื้อข้าวกินก่อนไหม? ไม่ให้ข้ามโว้ย!'
+  first: 'CAP! 🧢 แหกตาดูยอดเงินด้วย! มีอยู่ 0 R$ (จน) ยังสะเออะจะกดซื้อ 99,999 R$ อีก กลับไปเล่นเองเลย!',
+  repeated: 'CAP! 🧢 จนแล้วยังขี้เกียจอีก! Pay-to-Win ใช้กับที่นี่ไม่ได้โว้ย!'
 });
 
 function getRoastForAttempt(attempts) {
-  if (attempts <= 1) return ROAST_MESSAGES.first;
-  if (attempts === 2) return ROAST_MESSAGES.second;
-  return ROAST_MESSAGES.repeated;
+  return attempts <= 1 ? ROAST_MESSAGES.first : ROAST_MESSAGES.repeated;
 }
 
 export function createRobloxSkipModal({
   mountEl,
   roastBannerEl,
   gameState,
+  audio,
   onOpenChange
 } = {}) {
   let destroyed = false;
@@ -107,12 +105,8 @@ export function createRobloxSkipModal({
     if (openState === nextOpen) return;
     openState = nextOpen;
 
-    if (backdropEl) {
-      backdropEl.hidden = !nextOpen;
-    }
-    if (dialogEl) {
-      dialogEl.hidden = !nextOpen;
-    }
+    if (backdropEl) backdropEl.hidden = !nextOpen;
+    if (dialogEl) dialogEl.hidden = !nextOpen;
 
     if (nextOpen) {
       previousFocusEl = document.activeElement;
@@ -142,6 +136,7 @@ export function createRobloxSkipModal({
     const roast = getRoastForAttempt(snap.skipAttempts ?? 1);
     setModalVisible(false, { restoreFocus: true });
     showRoast(roast);
+    audio?.speakRoast?.(roast, { mode: 'normal' });
   }
 
   function onCancelClick(e) {
@@ -165,7 +160,7 @@ export function createRobloxSkipModal({
   }
 
   ensureRendered();
-  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keydown', onKeyDown, true);
 
   return {
     open,
@@ -176,7 +171,7 @@ export function createRobloxSkipModal({
     destroy() {
       destroyed = true;
       openState = false;
-      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keydown', onKeyDown, true);
       backdropEl?.removeEventListener('click', onBackdropClick);
       buyBtn?.removeEventListener('click', onBuyClick);
       cancelBtn?.removeEventListener('click', onCancelClick);

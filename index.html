@@ -4,9 +4,22 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Is this cap? — No Bot. No Cap.</title>
+    <link rel="modulepreload" href="./src/main.js" />
+    <link rel="modulepreload" href="./src/core/game-state.js" />
+    <link rel="stylesheet" href="./vendor/katex/katex.min.css" />
     <link rel="stylesheet" href="./styles/main.css" />
+    <script defer src="./vendor/katex/katex.min.js"></script>
+    <script defer src="./vendor/qrcode/qrcode.min.js"></script>
   </head>
   <body>
+    <button
+      type="button"
+      id="mute-toggle-btn"
+      class="mute-toggle-btn"
+      aria-pressed="false"
+      aria-label="ปิดเสียง"
+    >🔊</button>
+
     <main class="stage-viewport">
       <div class="stage-scale-root" id="stage-scale-root" style="--demo-scale: 1">
         <section class="captcha-card" id="entry-view" aria-label="ยืนยันความเป็นมนุษย์">
@@ -48,7 +61,7 @@
         <div id="stage-mount" hidden></div>
 
         <section class="stage-card transition-card" id="transition-view" aria-label="ผลการผ่านด่าน" hidden>
-          <span class="stage-pill transition-progress" data-el="transition-progress">ผ่านด่านที่ 1 / 5</span>
+          <span class="stage-pill transition-progress" data-el="transition-progress">ผ่านด่านที่ 1 / 4</span>
           <div class="completion-stamp transition-stamp" data-el="transition-stamp">CERTIFIED: NO CAP ✅</div>
           <p class="completion-message transition-message" data-el="transition-message"></p>
           <button type="button" class="btn btn-primary transition-next-btn" data-action="next-stage">
@@ -59,7 +72,7 @@
         <section class="stage-card victory-card" id="victory-view" aria-label="ผ่านการทดสอบทั้งหมด" hidden>
           <div class="victory-stamp">🏆 ULTIMATE CERTIFIED: 100% HUMAN (NO CAP) ✅</div>
           <p class="victory-copy">
-            สาธุ! คุณฝ่าด่านภาษาไทย, แคลคูลัสลูกชิ้นปิ้ง, นาฬิกาปลุก 8 โมง, โฆษณาเว็บเถื่อน และการสอบบวชพญานาคมาได้... ระบบยอมจำนนแล้วว่าคุณคือมนุษย์ตัวจริง!
+            สาธุ! คุณฝ่าด่านแคลคูลัสลูกชิ้นปิ้ง, นาฬิกาปลุก 8 โมง, โฆษณาเว็บเถื่อน และการสอบบวชพญานาคมาได้... ระบบยอมจำนนแล้วว่าคุณคือมนุษย์ตัวจริง!
           </p>
           <div class="victory-stats">
             <p class="victory-stat-line">
@@ -77,6 +90,7 @@
     </main>
 
     <div id="roblox-modal-mount"></div>
+    <div id="audience-qr-mount"></div>
     <aside id="presenter-overlay" class="presenter-overlay" hidden></aside>
 
     <script type="module" src="./src/main.js"></script>
