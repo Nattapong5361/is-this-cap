@@ -4,9 +4,9 @@
 
 _Updated: 2026-12-13 09:28 · Windows · agy_
 
-- **Status:** v2.1 4-stage app + performance optimization (`br`/`gzip`, `ETag`, lazy stage loading) + `cloudflared` (`D:\Tools\windows\cloudflared\`) + GitHub Pages (`Nattapong5361/is-this-cap`) ready and verified (**105/105** unit tests, **11/11** Playwright E2E tests).
+- **Status:** Deployed & verified live on GitHub Pages (`https://nattapong5361.github.io/is-this-cap/`, commit `b1ef9ca`), plus `br`/`gzip`/`ETag` caching, lazy stage loading, and `cloudflared` (`2026.12.0`) local quick tunnel (`105/105` unit tests, `11/11` Playwright E2E tests).
 - **Done:**
-  - Committed v1 5-stage baseline (`96a9074`) on `main`.
+  - Committed v1 5-stage baseline (`96a9074`) and v2.1 4-stage + optimization/Pages release (`b993725`, `b1ef9ca`) on `main`, pushed to `https://github.com/Nattapong5361/is-this-cap`, and enabled GitHub Pages (`https://nattapong5361.github.io/is-this-cap/`).
   - Vendored `katex`, `qrcode`, and `@mediapipe/hands` via `scripts/setup_vendor.mjs`, and added `.woff2`/`.woff`/`.ttf` MIME types to `tests/e2e/test-server.mjs`.
   - Added mobile LAN + cross-network access (`tests/e2e/test-server.mjs`, `package.json`, `.gitignore`, `playwright.config.mjs`, `src/core/audience-qr-modal.js`, `styles/main.css`, `src/main.js`, `.nojekyll`):
     - Bound `HOST = 0.0.0.0`, auto-generated gitignored `.cert/` SAN cert via Git OpenSSL for local HTTPS (`:4443`), added `/__lan-info` JSON discovery, and added `--tunnel` (`npm.cmd run start:public`) preferring `cloudflared` (`D:\Tools\windows\cloudflared\cloudflared.exe`) with `ssh.exe` -> `localhost.run` fallback.
@@ -16,8 +16,8 @@ _Updated: 2026-12-13 09:28 · Windows · agy_
     - Fixed `enterStage4()` `stageStatus = 'requesting-media'` before `getUserMedia` and added actionable `SecurityError` mobile HTTPS detail.
   - Installed `cloudflared 2026.12.0` under `D:\Tools\windows\cloudflared\cloudflared.exe` + `D:\Tools\bin\cloudflared.cmd` (recorded in `D:\Tools\README.md`).
   - Verified (`node --check` pass; `node --test tests/unit/*.test.mjs` **105/105** pass; `npx.cmd playwright test` on clean port `4179` **11/11** pass; `br`/`gzip`/`304` verified; `cloudflared` tunnel `https://*.trycloudflare.com` verified).
-- **In progress:** Committing v2.1 working tree and deploying to GitHub Pages (`Nattapong5361/is-this-cap`).
-- **Next:** 1. User stops old `4173` server (`Ctrl+C`) if still running. 2. Test live GitHub Pages URL (`https://nattapong5361.github.io/is-this-cap/`) or `npm.cmd run start:public` (`cloudflared`) on 4G/5G phone.
+- **In progress:** —
+- **Next:** 1. User stops old `4173` terminal (`Ctrl+C`) if still open. 2. Share `https://nattapong5361.github.io/is-this-cap/` directly or open its Audience QR (`Ctrl+Shift+D` / 5 bottom-right taps -> `Show Audience QR`) for instant mobile play across any network.
 - **Waiting on user:** —
 - **Gotchas:**
   - Windows PowerShell blocks `npm.ps1`/`npx.ps1`; use `npm.cmd`/`npx.cmd`.
