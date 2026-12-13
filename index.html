@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Is this cap? — No Bot. No Cap.</title>
+    <link rel="stylesheet" href="./styles/main.css" />
+  </head>
+  <body>
+    <main class="stage-viewport">
+      <div class="stage-scale-root" id="stage-scale-root" style="--demo-scale: 1">
+        <section class="captcha-card" id="entry-view" aria-label="ยืนยันความเป็นมนุษย์">
+          <div class="captcha-main">
+            <button type="button" class="captcha-checkbox-row" id="entry-verify-btn">
+              <span class="captcha-box" aria-hidden="true"></span>
+              <span class="captcha-label">ฉันเป็นคนจริงๆ (No Cap 🧢)</span>
+            </button>
+
+            <div class="captcha-badge" aria-hidden="true">
+              <div class="captcha-emblem">🧢</div>
+              <div class="captcha-brand">Cap-tcha</div>
+            </div>
+          </div>
+
+          <footer class="captcha-footer">
+            Cap-tcha • Privacy • Terms • Trust issues
+          </footer>
+        </section>
+
+        <section class="error-card" id="permission-error-view" role="alert" hidden>
+          <h1 class="error-title" id="permission-error-title">ไม่สามารถเข้าถึงกล้องหรือไมโครโฟนได้</h1>
+          <p class="error-detail" id="permission-error-detail">
+            กรุณาอนุญาตการใช้งานกล้องและไมโครโฟนในเบราว์เซอร์ เพื่อยืนยันการพนมมือและเสียงสวด
+          </p>
+          <button type="button" class="btn btn-primary" id="permission-retry-btn">
+            ลองขอสิทธิ์อีกครั้ง
+          </button>
+        </section>
+
+        <div
+          id="roblox-roast-banner"
+          class="warning-banner roblox-roast-banner"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></div>
+
+        <div id="stage-mount" hidden></div>
+
+        <section class="stage-card transition-card" id="transition-view" aria-label="ผลการผ่านด่าน" hidden>
+          <span class="stage-pill transition-progress" data-el="transition-progress">ผ่านด่านที่ 1 / 5</span>
+          <div class="completion-stamp transition-stamp" data-el="transition-stamp">CERTIFIED: NO CAP ✅</div>
+          <p class="completion-message transition-message" data-el="transition-message"></p>
+          <button type="button" class="btn btn-primary transition-next-btn" data-action="next-stage">
+            ไปด่านต่อไป →
+          </button>
+        </section>
+
+        <section class="stage-card victory-card" id="victory-view" aria-label="ผ่านการทดสอบทั้งหมด" hidden>
+          <div class="victory-stamp">🏆 ULTIMATE CERTIFIED: 100% HUMAN (NO CAP) ✅</div>
+          <p class="victory-copy">
+            สาธุ! คุณฝ่าด่านภาษาไทย, แคลคูลัสลูกชิ้นปิ้ง, นาฬิกาปลุก 8 โมง, โฆษณาเว็บเถื่อน และการสอบบวชพญานาคมาได้... ระบบยอมจำนนแล้วว่าคุณคือมนุษย์ตัวจริง!
+          </p>
+          <div class="victory-stats">
+            <p class="victory-stat-line">
+              โดนจับโป๊ะ (CAP! 🧢) ไปทั้งหมด: <span data-el="victory-caps" class="tabular-nums">0</span> ครั้ง
+            </p>
+            <p class="victory-stat-line">
+              ใช้เวลาพิสูจน์ความเป็นมนุษย์: <span data-el="victory-time" class="tabular-nums">00:00</span> นาที
+            </p>
+          </div>
+          <button type="button" class="btn btn-primary" id="victory-play-again-btn">
+            เล่นใหม่อีกรอบ (Play Again)
+          </button>
+        </section>
+      </div>
+    </main>
+
+    <div id="roblox-modal-mount"></div>
+    <aside id="presenter-overlay" class="presenter-overlay" hidden></aside>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

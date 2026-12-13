@@ -1,0 +1,14 @@
+.agents/skills/
+.claude/skills/
+.venv/
+venv/
+__pycache__/
+*.pyc
+node_modules/
+.pytest_cache/
+*.log
+.DS_Store
+Thumbs.db
+_ai/tasks/*.out.md
+playwright-report/
+test-results/
