@@ -472,7 +472,7 @@ const presenterOverlay = createPresenterOverlay({
   overlayEl: presenterOverlayEl,
   isEscapeBlocked: () => robloxModal.isOpen() || audienceQrModal.isOpen(),
   onShowAudienceQr: () => {
-    audienceQrModal.open(window.location.origin);
+    audienceQrModal.open(resolveDefaultShareUrl());
   },
   onJump: async (target) => {
     await navigateToTarget(target);
